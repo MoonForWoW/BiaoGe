@@ -3289,4 +3289,6 @@ do
     L["—感谢使用%s插件—"] = "—Thank you for using the %s addon—"
     L["检测到已加载BGLite系列插件，请禁用后重载游戏，否则会造成冲突！"] = "A BGLite add-on is loaded. Disable it and reload the game to avoid conflicts."
     L["禁用BGLite系列插件"] = "Disable BGLite Add-ons"
+    L["你已安装最新版BiaoGeX插件，需要禁用BiaoGe插件，否则会造成冲突！"] = "You have installed the latest version of BiaoGeX. Disable the BiaoGe addon to avoid conflicts!"
+    L["禁用"] = "Disable"
 end
