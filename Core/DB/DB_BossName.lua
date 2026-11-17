@@ -234,6 +234,16 @@ end
 -- Forever
 do
     local boss = {
+        { name = L["烈焰卫士"], color = "FF6600" },
+        { name = L["索拉卡・火冠"], color = "90EE90" },
+        { name = L["雷德・黑手"], color = "DA70D6" },
+        { name = L["比斯巨兽"], color = "FFD100" },
+        { name = L["达基萨斯将军"], color = "00BFFF" },
+    }
+    Addother(boss)
+    AddDB("UBRSforever", boss)
+
+    local boss = {
         { name = L["深痕族母"], color = "8B4513" }, -- 深穴熊怪首领：土褐色
         { name = L["恐网者卡利斯"], color = "9932CC" }, -- 恐惧与蛛网：暗紫色
         { name = L["阿梅斯拉克斯"], color = "8A2BE2" }, -- 神秘蛛魔：紫罗兰色

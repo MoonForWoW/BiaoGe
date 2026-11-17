@@ -254,6 +254,7 @@ function BG.ClearBiaoGeUI()
             BG.After(3, function()
                 local _, _, diffID, _, maxPlayers, _, _, instanceID = GetInstanceInfo()
                 local FB = BG.FBIDtable[instanceID]
+                if BG.IsForever and FB == "UBRSforever" then return end
                 SendTips(FB)
                 if BG.IsTBCFB(FB) and not ns.canShowTBC then return end
                 if not (FB and IsInInstance()) then return end
@@ -335,6 +336,70 @@ function BG.ClearBiaoGeUI()
                 BG.SendSystemMessage(BG.STC_r1(L["只能撤回一次。"]))
             end
         end)
+    end
+
+    -- 黑上按每次进本询问，不使用团队副本 CD 判断。
+    if BG.IsForever then
+        local FB = "UBRSforever"
+        local popupName = "BIAOGE_UBRS_CLEAR"
+        local function InBlackrockSpire()
+            return IsInInstance() and select(8, GetInstanceInfo()) == 229
+        end
+        local generation = 0
+        local popupGeneration
+
+        local function CanPrompt()
+            return InBlackrockSpire() and IsInRaid(1)
+                and BiaoGe.options.autoQingKong == 1
+                and BG.BiaoGeHavedItem(FB)
+        end
+        local function CancelPrompt()
+            generation = generation + 1
+            popupGeneration = nil
+            StaticPopup_Hide(popupName)
+        end
+
+        StaticPopupDialogs[popupName] = {
+            text = L["黑上表格中已有账目，是否清空表格？"],
+            button1 = L["清空表格"],
+            button2 = L["不清空表格"],
+            OnAccept = function()
+                if popupGeneration ~= generation or not CanPrompt() then return end
+                popupGeneration = nil
+                BG.SaveBiaoGe(FB)
+                local num = BG.ClearBiaoGe("biaoge", FB)
+                BG.SendSystemMessage(BG.STC_b1(format(
+                    L["已清空黑上表格，分钱人数已改为%s人。"], num)))
+                BG.PlaySound("qingkong")
+            end,
+            OnHide = function()
+                popupGeneration = nil
+            end,
+            timeout = 5,
+            whileDead = true,
+            hideOnEscape = true,
+            showAlert = true,
+        }
+
+        local function CheckEntry(entryGeneration)
+            if entryGeneration ~= generation then return end
+            if not CanPrompt() then return end
+            popupGeneration = entryGeneration
+            if not StaticPopup_Show(popupName) then
+                popupGeneration = nil
+            end
+        end
+
+        BG.RegisterEvent("PLAYER_ENTERING_WORLD", function(self, event, isInitialLogin, isReloadingUi)
+            CancelPrompt()
+            if isInitialLogin or isReloadingUi then return end
+            local entryGeneration = generation
+            BG.After(3, function()
+                -- 只检查本次进入的场景，避免快速出本重进时沿用旧的副本状态。
+                CheckEntry(entryGeneration)
+            end)
+        end)
+        BG.RegisterEvent("PLAYER_LEAVING_WORLD", CancelPrompt)
     end
 
     -- 清空时记录身上金币

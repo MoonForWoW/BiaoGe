@@ -187,6 +187,8 @@ do
                 { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 12, 9, })
         end
         if BG.IsForever then
+            AddDB("UBRSforever", mainFrameWidth, 810, 3, 7, { 0, 5, 6 }, nil, nil,
+                { 6, 6, 6, 6, 6, 33, 10, })
             AddDB("BDforever", mainFrameWidth, 810, 3, 10, { 0, 5, 9 }, nil, nil,
                 { 6, 6, 6, 6, 6, 6, 6, 6, 12, 10, })
             AddDB("HSforever", mainFrameWidth, 870, 3, 15, { 0, 7, 13 }, nil, nil,
@@ -378,6 +380,11 @@ do
         if BG.IsForever then
             BG.FB1 = "BDforever"
             BG.fullLevel = 60
+            AddDB("UBRSforever", 229, "P1", 10, 3, nil, nil, L["黑石塔上层"])
+            BG.FBtable2[#BG.FBtable2].localName = L["黑石塔上层"]
+            for _, info in ipairs(BG.FBfromBossPosition.UBRSforever) do
+                info.localName = L["黑石塔上层"]
+            end
             AddDB("BDforever", -100, "P1", 10, nil, nil, nil, L['深穴'])
             AddDB("HSforever", -100, "P1", 20, nil, nil, nil, L['海加尔峰'])
             AddDB("OLforever", 249, "P1", 40, nil, nil, nil)

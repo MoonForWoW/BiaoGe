@@ -2355,7 +2355,12 @@ BG.Init(function()
         t:SetPoint("LEFT", icon, "RIGHT", 0, -1)
         t:SetTextColor(1, 0.82, 0)
         t:SetText(AddonName)
-        f:SetWidth(icon:GetWidth() + t:GetWidth() + 0)
+        function f:UpdateNameVisibility()
+            local showName = BiaoGe.options.mainIconShowName ~= 0
+            t:SetShown(showName)
+            self:SetWidth(icon:GetWidth() + (showName and t:GetStringWidth() or 0))
+        end
+        f:UpdateNameVisibility()
     end)
     ----------幻化/鼠标材质----------
     do

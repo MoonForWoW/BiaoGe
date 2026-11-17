@@ -608,12 +608,12 @@ local function RoadSendMail()
         end
 
         local dropDown = LibBG:Create_UIDropDownMenu(nil, mainFrame)
-        dropDown:SetPoint("BOTTOMRIGHT", mainFrame, "TOPRIGHT", 0, 0)
+        dropDown:SetPoint("BOTTOMRIGHT", mainFrame, "TOPRIGHT", -10, 3)
         LibBG:UIDropDownMenu_SetWidth(dropDown, 120)
         LibBG:UIDropDownMenu_SetAnchor(dropDown, 0, 0, "TOPRIGHT", dropDown, "BOTTOMRIGHT")
         mainFrame.dropDown = dropDown
         local text = dropDown:CreateFontString()
-        text:SetPoint("RIGHT", dropDown, "LEFT", 15, 2)
+        text:SetPoint("RIGHT", dropDown, "LEFT", -5, 0)
         text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
         text:SetTextColor(RGB(BG.y2))
         text:SetText(L["名单："])

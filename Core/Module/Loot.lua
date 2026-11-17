@@ -698,6 +698,7 @@ BG.Init(function()
             FB = BG.FB1
         else
             if not FB then return end
+            if FB == 'UBRSforever' and not IsInRaid(1) then return end
         end
 
         do -- MOP幸运币ROLL到装备时自动删除心愿和关注
@@ -1209,7 +1210,6 @@ BG.Init2(function()
                 text:SetJustifyH("LEFT")
                 text:SetWordWrap(false)
                 f.nameText = text
-
             end
 
             function f:GetPlayer()

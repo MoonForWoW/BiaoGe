@@ -64,7 +64,12 @@ if BG.IsVanilla then
     }
     BG.Loot.stackItems = {}
 elseif BG.IsForever then
-
+    BG.Loot.whitelist = {
+        13519, -- 配方：泰坦合剂
+        13522, -- 配方：多重抗性合剂
+        18657, -- 结构图：高辐射烈焰反射器
+        16247, -- 公式：附魔双手武器 - 超强冲击
+    }
 elseif BG.IsTBC then
     BG.Loot.blacklist = {
         30312, 30311, 30317, 30316, 30313, 30314, 30318, 30319, 30320, 265069, 265070, -- 风暴要塞神器

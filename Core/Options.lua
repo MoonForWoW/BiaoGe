@@ -37,6 +37,15 @@ end
 function BG.OpenOption()
     if InCombatLockdown() then
         BG.SendSystemMessage(L['战斗中无法打开设置界面。'])
+    elseif BG.IsForever then
+        -- 无限服 ActivateCategory 会调用仅允许安全上下文的手柄焦点导航。
+        -- 不传分类先打开面板，再选择分类，避免额外调用 FocusContainer。
+        Settings.OpenToCategory()
+        local category = SettingsPanel:GetCategoryList():GetCategory(BG.optionsID)
+        if category then
+            category:SetExpanded(true)
+            SettingsPanel:SelectCategory(category)
+        end
     else
         Settings.OpenToCategory(BG.optionsID)
     end
@@ -354,7 +363,77 @@ BG.Init(function()
 
                 return slider
             end
+
+            -- 第二种样式：左侧标题、微调按钮、滑条和右侧数值。
+            function O.CreateSlider2(name, text, parent, minValue, maxValue, step, x, y, ontext, width, isSmall)
+                local label = CreateFrame("Button", nil, parent)
+                label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+                local title = label:CreateFontString()
+                title:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
+                title:SetPoint("CENTER")
+                title:SetTextColor(1, 1, 1)
+                title:SetText(text)
+                label:SetSize(title:GetStringWidth(), 30)
+
+                local slider = CreateFrame("Slider", nil, label, "MinimalSliderTemplate")
+                slider:SetPoint("LEFT", label, "RIGHT", isSmall and 20 or 30, 0)
+                slider:SetWidth(width or 150)
+                slider:SetMinMaxValues(minValue, maxValue)
+                slider:SetValueStep(step)
+                slider:SetObeyStepOnDrag(true)
+                slider:SetHitRectInsets(0, 0, 0, 0)
+                slider.name = name
+                slider.step = step
+                slider.ontext = ontext
+                slider.button = label
+                label.slider = slider
+                label.__owner = slider
+                label:RegisterForClicks("RightButtonUp")
+                label:SetScript("OnEnter", OnEnter)
+                label:SetScript("OnLeave", OnLeave)
+                label:SetScript("OnClick", function()
+                    local value = BG.options[name .. "reset"]
+                    if value ~= nil then
+                        slider:SetValue(value)
+                        BG.PlaySound(1)
+                    end
+                end)
+
+                local function CreateStepButton(direction, atlas)
+                    local button = CreateFrame("Button", nil, slider)
+                    button:SetSize(13, 19)
+                    button:SetNormalAtlas(atlas)
+                    button:SetScript("OnClick", function()
+                        slider:SetValue(slider:GetValue() + direction * slider.step)
+                        BG.PlaySound(1)
+                    end)
+                    return button
+                end
+                slider.leftButton = CreateStepButton(-1, "Minimal_SliderBar_Button_Left")
+                slider.leftButton:SetPoint("RIGHT", slider, "LEFT", -4, 0)
+                slider.rightButton = CreateStepButton(1, "Minimal_SliderBar_Button_Right")
+                slider.rightButton:SetPoint("LEFT", slider, "RIGHT", 4, 0)
+
+                slider.Text = slider:CreateFontString()
+                slider.Text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
+                slider.Text:SetPoint("LEFT", slider, "RIGHT", isSmall and 20 or 30, 0)
+                slider.Text:SetTextColor(1, .82, 0)
+
+                local function UpdateValue(self, value)
+                    value = tonumber(string.format("%.2f", value))
+                    BiaoGe.options[name] = value
+                    self.Text:SetText(value)
+                    self.leftButton:SetEnabled(value > minValue)
+                    self.rightButton:SetEnabled(value < maxValue)
+                end
+                slider:SetScript("OnValueChanged", UpdateValue)
+                slider:SetValue(max(minValue, min(maxValue, tonumber(BiaoGe.options[name]) or minValue)))
+                UpdateValue(slider, slider:GetValue())
+                BG.options["button" .. name] = slider
+                return slider, label
+            end
         end
+
         -- 多选按钮
         do
             local function OnClick(self)
@@ -788,6 +867,7 @@ BG.Init(function()
 
         h = h + 15
         -- 悬浮框
+        local mainIconOptions
         do
             local name = "mainIcon"
             BG.options[name .. "reset"] = 0
@@ -799,6 +879,45 @@ BG.Init(function()
             BG.options["button" .. name] = f
             f:HookScript("OnClick", function(self)
                 BG.MainIcon:SetShown(self:GetChecked())
+                if not self:GetChecked() then
+                    mainIconOptions:Hide()
+                end
+            end)
+
+            local more = CreateFrame("Button", nil, biaoge)
+            more:SetNormalFontObject(BG.FontGold15)
+            more:SetHighlightFontObject(BG.FontWhite15)
+            more:SetText(L["更多选项"])
+            more:SetSize(more:GetFontString():GetStringWidth() + 10, 25)
+            more:SetPoint("LEFT", f.Text, "RIGHT", 0, 0)
+            SetParent(more, "mainIcon")
+
+            mainIconOptions = CreateFrame("Frame", nil, more, "BackdropTemplate")
+            mainIconOptions:SetSize(300, 120)
+            mainIconOptions:SetPoint("TOPLEFT", more, "BOTTOMLEFT", 5, -5)
+            mainIconOptions:SetFrameLevel(biaoge:GetFrameLevel() + 20)
+            mainIconOptions:SetBackdrop({
+                bgFile = "Interface/ChatFrame/ChatFrameBackground",
+                edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
+                edgeSize = 16,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 },
+            })
+            mainIconOptions:SetBackdropColor(0, 0, 0, .95)
+            mainIconOptions:SetBackdropBorderColor(.5, .5, .5)
+            mainIconOptions:EnableMouse(true)
+            mainIconOptions:Hide()
+
+            local close = CreateFrame("Button", nil, mainIconOptions, "UIPanelCloseButton")
+            close:SetPoint("TOPRIGHT", -2, -2)
+            close:SetScript("OnClick", function()
+                mainIconOptions:Hide()
+            end)
+            more:SetScript("OnClick", function()
+                mainIconOptions:SetShown(not mainIconOptions:IsShown())
+                BG.PlaySound(1)
+            end)
+            more:SetScript("OnHide", function()
+                mainIconOptions:Hide()
             end)
         end
         -- 悬浮框缩放
@@ -813,28 +932,11 @@ BG.Init(function()
                 L["悬浮框缩放"] .. L["|cff808080（右键还原设置）|r"],
                 L["调整悬浮框UI的大小。"],
             }
-            local f = O.CreateSlider(name, "|cffFFFFFF" .. L["悬浮框缩放"] .. "|r", biaoge, 0.5, 1.5, 0.01, 220, height - h - 25, ontext)
+            local f = O.CreateSlider2(name, L["悬浮框缩放："], mainIconOptions, 0.5, 1.5, 0.01, 15, -5, ontext, 80)
             BG.options["button" .. name] = f
-            SetParent(f, "mainIcon")
 
-            f:SetScript("OnValueChanged", function(self, value)
-                f.edit:ClearFocus()
-                value = tonumber(string.format("%.2f", value))
-                BiaoGe.options[name] = value
-                f.edit:SetText(value)
-                BG.MainIcon:SetScale(value)
-            end)
-            f.button:SetScript("OnClick", function(self, enter)
-                if enter == "RightButton" then
-                    if BG.options[name .. "reset"] then
-                        local value = BG.options[name .. "reset"]
-                        BiaoGe.options[name] = value
-                        f:SetValue(value)
-                        f.edit:SetText(value)
-                        BG.MainIcon:SetScale(value)
-                        BG.PlaySound(1)
-                    end
-                end
+            f:HookScript("OnValueChanged", function()
+                BG.MainIcon:SetScale(BiaoGe.options[name])
             end)
         end
         -- 框架层级
@@ -843,19 +945,18 @@ BG.Init(function()
             BG.options[name .. "reset"] = "HIGH"
             BiaoGe.options[name] = BiaoGe.options[name] or BG.options[name .. "reset"]
 
-            local dropDown = LibBG:Create_UIDropDownMenu(nil, biaoge)
-            dropDown:SetPoint("TOPLEFT", 430, height - h - 25)
-            LibBG:UIDropDownMenu_SetWidth(dropDown, 120)
+            local dropDown = LibBG:Create_UIDropDownMenu(nil, mainIconOptions)
+            LibBG:UIDropDownMenu_SetWidth(dropDown, 100)
             LibBG:UIDropDownMenu_SetText(dropDown, BiaoGe.options[name])
             LibBG:UIDropDownMenu_SetAnchor(dropDown, 0, 0, "TOP", dropDown, "BOTTOM")
             BG.options["button" .. name] = dropDown
-            SetParent(dropDown, "mainIcon")
 
-            local t = dropDown:CreateFontString()
-            t:SetPoint("BOTTOM", dropDown, "TOP", 0, 8)
+            local t = mainIconOptions:CreateFontString()
+            t:SetPoint("LEFT", mainIconOptions, "TOPLEFT", 15, -55)
             t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
             t:SetTextColor(1, 1, 1)
-            t:SetText(L["悬浮框层级"])
+            t:SetText(L["悬浮框层级："])
+            dropDown:SetPoint("LEFT", t, "RIGHT", 10, 0)
 
             LibBG:UIDropDownMenu_Initialize(dropDown, function(self, level)
                 local info = LibBG:UIDropDownMenu_CreateInfo()
@@ -873,8 +974,27 @@ BG.Init(function()
                 end
             end)
         end
-        h = h + 30
-        h = h + 50
+
+        -- 悬浮框插件名字
+        do
+            local name = "mainIconShowName"
+            BG.options[name .. "reset"] = 1
+            if BiaoGe.options[name] == nil then
+                BiaoGe.options[name] = BG.options[name .. "reset"]
+            end
+            local ontext = {
+                L["悬浮框显示插件名字"],
+                L["取消勾选后，悬浮框仅显示插件图标"],
+            }
+            local f = O.CreateCheckButton(name, AddTexture('QUEST')..L["悬浮框显示插件名字"], mainIconOptions, 10, -75, ontext, true)
+            f:HookScript("OnClick", function()
+                if BG.MainIcon then
+                    BG.MainIcon:UpdateNameVisibility()
+                end
+            end)
+        end
+
+        h = h + 45
 
         O.CreateLine(biaoge, height - h)
 
@@ -1782,9 +1902,13 @@ BG.Init(function()
                     end
                     info.arg1 = v.ID
                     LibBG:SetItemButton(info, {
-                        icon = "Interface/ChatFrame/UI-ChatIcon-ArmoryChat", size = 20, hoverOnly = false,
-                        iconColor = {0, 1, 0}, hoverIconColor = {1, 1, 1},
-                        tooltipTitle = L["语音包"], noClickSound = true,
+                        icon = "Interface/ChatFrame/UI-ChatIcon-ArmoryChat",
+                        size = 20,
+                        hoverOnly = false,
+                        iconColor = { 0, 1, 0 },
+                        hoverIconColor = { 1, 1, 1 },
+                        tooltipTitle = L["语音包"],
+                        noClickSound = true,
                         func = function(control, item)
                             local index = random(#BG.soundTbl2)
                             local path = BG["sound_" .. BG.soundTbl2[index].ID .. item.arg1]
@@ -4572,13 +4696,6 @@ BG.Init(function()
         --     showAlert = true,
         -- }
     end
-
-    BG.Init2(function()
-        local name = '\066\105\097\111\071\101\065\099\099\111\117\110\116\115'
-        if _G[name] and not _G['\087\065\082\095\071\065\077\069\095\067\066\065'] then
-            _G[name] = nil
-        end
-    end)
 end)
 
 -- debug

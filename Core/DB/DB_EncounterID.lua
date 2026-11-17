@@ -159,6 +159,13 @@ end
 
 -- Forever
 if BG.IsForever then
+    BG.Loot.encounterID.UBRSforever = {
+        { 276, }, -- 烈焰卫士艾博希尔
+        { 277, }, -- 索拉卡·火冠
+        { 278, }, -- 雷德·黑手
+        { 279, }, -- 比斯巨兽
+        { 280, }, -- 达基萨斯将军
+    }
     BG.Loot.encounterID.BDforever = {
         { 0, },
         { 0, },

@@ -524,6 +524,13 @@ function BG.CreateBossModel()
         -- CreateAllTestButton(model)
     end
     if BG.IsForever then
+        local model = CreateBossModel("UBRSforever", 5, 20, 90, 10363, 0.6) -- 达基萨斯将军
+        model:SetPosition(0, 0, 0)
+        model:SetFacing(-0.2)
+        model:SetPitch(0)
+        model:SetRoll(0)
+        -- CreateAllTestButton(model)
+
         local model = CreateBossModel("OLforever", 1, 15, -10, 10184, 0.75)
         model:SetPosition(-5, 0, 5)
         model:SetFacing(-0.2)
