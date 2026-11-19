@@ -1797,4 +1797,12 @@ local function RoadSendMail()
     end
 end
 
-BG.Init2(RoadSendMail)
+BG.Init2(function()
+    local initialized = false
+    -- 首次打开邮箱时再创建，避免登录本地化代码读取插件新增的邮箱标签。
+    MailFrame:HookScript("OnShow", function()
+        if initialized then return end
+        initialized = true
+        RoadSendMail()
+    end)
+end)

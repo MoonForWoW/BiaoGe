@@ -90,7 +90,8 @@ local function RoadTrade()
 
         local target
         local success
-        local logo = AddonName .. ": "
+        -- local logo = AddonName .. ": "
+        local logo = ''
         local f = CreateFrame("Frame")
         f:RegisterEvent("TRADE_ACCEPT_UPDATE")
         f:RegisterEvent("UI_INFO_MESSAGE")

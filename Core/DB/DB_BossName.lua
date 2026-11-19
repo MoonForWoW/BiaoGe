@@ -235,10 +235,11 @@ end
 do
     local boss = {
         { name = L["烈焰卫士"], color = "FF6600" },
-        { name = L["索拉卡・火冠"], color = "90EE90" },
+        -- { name = L["索拉卡・火冠"], color = "90EE90" },
         { name = L["雷德・黑手"], color = "DA70D6" },
         { name = L["比斯巨兽"], color = "FFD100" },
         { name = L["达基萨斯将军"], color = "00BFFF" },
+        { name = L["瓦塔拉克公爵"], color = "90EE90" },
     }
     Addother(boss)
     AddDB("UBRSforever", boss)

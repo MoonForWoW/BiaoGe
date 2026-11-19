@@ -110,6 +110,7 @@ BG.Init(function()
             local n1 = TOOLTIP_ITEM_STAT_SPELL_HEALING_INCREASE_DAMAGE_INCREASE:gsub("%%%d+$d", ".+")
             local mp5 = TOOLTIP_ITEM_STAT_MANA_REGEN_INCREASE:gsub("%%%d+$d", ".+")
             local hit = TOOLTIP_ITEM_STAT_HIT_PERCENT_INCREASE:gsub("%%.+", ".+")
+            local jingzhun = TOOLTIP_ITEM_STAT_EXPERTISE_PCT_INCREASE:gsub("%%.+", ".+")
             BG.FilterClassItemDB.ShuXing = {
                 { name = "力量", value = "%+%C-" .. ITEM_MOD_STRENGTH_SHORT, name2 = ITEM_MOD_STRENGTH_SHORT },
                 { name = "敏捷", value = "%+%C-" .. ITEM_MOD_AGILITY_SHORT, name2 = ITEM_MOD_AGILITY_SHORT },
@@ -117,8 +118,8 @@ BG.Init(function()
                 { name = "精神", value = "%+%C-" .. ITEM_MOD_SPIRIT_SHORT, name2 = ITEM_MOD_SPIRIT_SHORT },
                 { name = "5回法力值", name2 = ITEM_MOD_MANA_REGENERATION, value = mp5 },
                 { name = "防御", value = STAT_CATEGORY_DEFENSE },
-                { name = "招架", value = STAT_PARRY },
-                { name = "躲闪", value = STAT_DODGE },
+                { name = "招架", value = STAT_PARRY, nothave = { jingzhun } },
+                { name = "躲闪", value = STAT_DODGE, nothave = { jingzhun } },
                 { name = "格挡", name2 = ITEM_MOD_BLOCK_RATING_SHORT, value = ITEM_MOD_BLOCK_VALUE_SHORT },
                 { name = "攻击强度", value = ITEM_MOD_ATTACK_POWER_SHORT },
                 { name = "武器技能", value = COMBAT_RATING_NAME1 },

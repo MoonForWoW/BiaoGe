@@ -38,8 +38,6 @@ function BG.OpenOption()
     if InCombatLockdown() then
         BG.SendSystemMessage(L['战斗中无法打开设置界面。'])
     elseif BG.IsForever then
-        -- 无限服 ActivateCategory 会调用仅允许安全上下文的手柄焦点导航。
-        -- 不传分类先打开面板，再选择分类，避免额外调用 FocusContainer。
         Settings.OpenToCategory()
         local category = SettingsPanel:GetCategoryList():GetCategory(BG.optionsID)
         if category then
@@ -932,7 +930,7 @@ BG.Init(function()
                 L["悬浮框缩放"] .. L["|cff808080（右键还原设置）|r"],
                 L["调整悬浮框UI的大小。"],
             }
-            local f = O.CreateSlider2(name, L["悬浮框缩放："], mainIconOptions, 0.5, 1.5, 0.01, 15, -5, ontext, 80)
+            local f = O.CreateSlider2(name, L["悬浮框缩放："], mainIconOptions, 0.5, 1.5, 0.01, 15, -5, ontext, 70)
             BG.options["button" .. name] = f
 
             f:HookScript("OnValueChanged", function()
@@ -3724,7 +3722,7 @@ BG.Init(function()
                 BG.options["button" .. name] = f
             end
             -- 牌子拾取增强
-            if not BG.verLess2 then
+            if BG.IsForever or BG.verOver3 then
                 h = h + 30
                 local name = "showCurrencyCount"
                 BG.options[name .. "reset"] = 1

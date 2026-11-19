@@ -24,9 +24,9 @@ local realmID = GetRealmID()
 
 BG.Init(function()
     -- 牌子拾取增强
-    if not BG.verLess2 then
+    if BG.IsForever or BG.verOver3 then
         local text1, text2, text3
-        if BG.IsRetail then
+        if BG.IsNewUI then
             text1 = CURRENCY_GAINED_MULTIPLE:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
             text2 = CURRENCY_GAINED:gsub("%%s", "(.+)")
         else
