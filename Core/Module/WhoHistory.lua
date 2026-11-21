@@ -21,7 +21,7 @@ local GetItemID = ns.GetItemID
 local Maxb = ns.Maxb
 
 local pt = print
-local realmID = GetRealmID()
+local realmID = BG.realmID
 
 BG.Init2(function()
     local parent

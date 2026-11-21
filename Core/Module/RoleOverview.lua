@@ -20,7 +20,7 @@ local Round = ns.Round
 
 local pt = print
 
-local realmID = GetRealmID()
+local realmID = BG.realmID
 
 BG.Init(function()
     -- 牌子拾取增强

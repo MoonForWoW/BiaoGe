@@ -17,7 +17,7 @@ local AddTexture = ns.AddTexture
 local GetItemID = ns.GetItemID
 
 local pt = print
-local RealmID = GetRealmID()
+local RealmID = BG.realmID
 local GetAddOnMetadata = GetAddOnMetadata or C_AddOns.GetAddOnMetadata
 local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 

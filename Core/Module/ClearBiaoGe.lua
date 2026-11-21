@@ -22,7 +22,7 @@ local HopeMaxn = ns.HopeMaxn
 local HopeMaxi = ns.HopeMaxi
 
 local pt = print
-local realmID = GetRealmID()
+local realmID = BG.realmID
 local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 local GetLootMethod = GetLootMethod or C_PartyInfo.GetLootMethod
 

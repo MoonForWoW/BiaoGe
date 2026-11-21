@@ -24,7 +24,7 @@ local GetItemID = ns.GetItemID
 local Maxb = ns.Maxb
 
 local pt = print
-local RealmId = GetRealmID()
+local RealmId = BG.realmID
 local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 
 local function GetPrice(itemID)

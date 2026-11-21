@@ -27,7 +27,7 @@ local HopeMaxb = ns.HopeMaxb
 local HopeMaxi = ns.HopeMaxi
 
 local pt = print
-local RealmId = GetRealmID()
+local RealmId = BG.realmID
 local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 
 BG.tradeQuality = 0

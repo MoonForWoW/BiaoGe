@@ -4,7 +4,7 @@ local L = ns.L
 
 local pt = print
 
-local RealmID = GetRealmID()
+local RealmID = BG.realmID
 local _, class = UnitClass("player")
 
 BG.Init(function()

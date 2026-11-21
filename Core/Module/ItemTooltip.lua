@@ -19,7 +19,7 @@ local GetItemID = ns.GetItemID
 local Maxb = ns.Maxb
 
 local pt = print
-local realmID = GetRealmID()
+local realmID = BG.realmID
 
 local myClassFileName = select(2, UnitClass('player'))
 local r, g, b = GetClassRGB(nil, "player")

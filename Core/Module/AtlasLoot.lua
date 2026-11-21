@@ -20,7 +20,7 @@ local AddTexture = ns.AddTexture
 local GetItemID = ns.GetItemID
 
 local pt = print
-local RealmId = GetRealmID()
+local RealmId = BG.realmID
 local className, classFilename, classID = UnitClass("player")
 local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 

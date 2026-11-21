@@ -21,7 +21,7 @@ local Maxb = ns.Maxb
 local pt = print
 
 local F = {}
-local RealmID = GetRealmID()
+local RealmID = BG.realmID
 local _, class = UnitClass("player")
 
 function BG.FilterClassItemUI()

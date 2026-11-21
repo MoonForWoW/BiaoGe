@@ -211,11 +211,26 @@ function BG.GN(unit)
     return GetUnitName(unit, true)
 end
 
-BG.Init(function ()
+BG.Init(function()
     BG.myName = BG.GN()
 end)
-BG.realmName = GetRealmName():gsub(" ", ""):gsub("%-", "")
-BG.realmID = GetRealmID()
+if BG.IsForever then
+    local function GetGameRule()
+        if C_GameRules.IsGameRuleActive(Enum.GameRule.PvPRuleset) then
+            return "PvP", 2
+        elseif C_GameRules.IsGameRuleActive(Enum.GameRule.RPRuleset) then
+            return "RP", 3
+        elseif C_GameRules.IsGameRuleActive(Enum.GameRule.HardcoreRuleset) then
+            return "HC", 4
+        else
+            return "PvE", 1
+        end
+    end
+    BG.realmName, BG.realmID = GetGameRule()
+else
+    BG.realmName = GetRealmName():gsub(" ", ""):gsub("%-", "")
+    BG.realmID = GetRealmID()
+end
 
 local faction = UnitFactionGroup("player")
 BG.IsAlliance = faction == "Alliance" or nil

@@ -19,7 +19,7 @@ local AddTexture = ns.AddTexture
 local GetItemID = ns.GetItemID
 local ver = ns.ver
 local After = C_Timer.After
-local realmID = GetRealmID()
+local realmID = BG.realmID
 local pt = print
 
 local tradeFrameMaxButton = 15

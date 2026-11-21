@@ -9,7 +9,7 @@ local pt               = print
 local LibBG            = ns.Menu -- BiaoGeX 独立菜单库
 ns.LibBG               = LibBG
 
-local realmID          = GetRealmID()
+local realmID          = BG.realmID
 local realmName        = BG.realmName
 local GetAddOnMetadata = GetAddOnMetadata or C_AddOns.GetAddOnMetadata
 local IsAddOnLoaded    = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
@@ -1221,6 +1221,13 @@ BG.Init(function()
     do
         BiaoGe.realmName = BiaoGe.realmName or {}
         BiaoGe.realmName[realmID] = realmName
+        if BG.IsForever then
+            for realmID in pairs(BiaoGe.realmName) do
+                if type(realmID) == "number" and realmID > 10 then
+                    BiaoGe.realmName[realmID] = L['旧数据']
+                end
+            end
+        end
     end
     -- 记录每个角色的职业、等级、天赋
     do
@@ -1230,6 +1237,7 @@ BG.Init(function()
         BiaoGe.playerInfo[realmID][BG.myName].class = select(2, UnitClass("player"))
         BiaoGe.playerInfo[realmID][BG.myName].raceID = select(3, UnitRace("player"))
         BiaoGe.playerInfo[realmID][BG.myName].faction = UnitFactionGroup("player")
+        BiaoGe.playerInfo[0] = nil -- 删除旧数据
 
         local function UpdateLevel(level)
             BiaoGe.playerInfo[realmID][BG.myName].level = level

@@ -21,7 +21,7 @@ local GetClassName = ns.GetClassName
 local CreateLine = ns.CreateLine
 local SendSystemMessage = ns.SendSystemMessage
 local After = C_Timer.After
-local realmID = GetRealmID()
+local realmID = BG.realmID
 local classFilename = select(2, UnitClass("player"))
 
 local mainFrame

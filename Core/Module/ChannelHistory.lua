@@ -7,7 +7,7 @@ local RGB = ns.RGB
 local SetClassCFF = ns.SetClassCFF
 local GetItemID = ns.GetItemID
 local After = C_Timer.After
-local realmID = GetRealmID()
+local realmID = BG.realmID
 
 local function CreateLine(parent, y, width, height, color, alpha)
     local line = parent:CreateLine()

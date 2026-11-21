@@ -26,7 +26,7 @@ local HopeMaxb = ns.HopeMaxb
 local HopeMaxi = ns.HopeMaxi
 
 local pt = print
-local RealmID = GetRealmID()
+local RealmID = BG.realmID
 
 ------------------过滤装备------------------
 do

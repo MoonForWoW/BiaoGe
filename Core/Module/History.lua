@@ -21,7 +21,7 @@ local GetItemID = ns.GetItemID
 
 local pt = print
 
-local realmID = GetRealmID()
+local realmID = BG.realmID
 
 BG.History = {}
 
