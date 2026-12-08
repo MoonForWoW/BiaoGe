@@ -286,6 +286,25 @@ BG.Init(function()
     local lasttime = 0
     local _time
     local start
+    local function NormalizeEncounterName(name)
+        return (name:gsub("‧", "·"):gsub("・", "·"))
+    end
+    local function GetEncounterIndex(FB, bossID, bossName)
+        if not BG.IsForever then return BG.GetBossIndexByBossID(bossID, FB) end
+        if bossID then
+            local index = BG.GetBossIndexByBossID(bossID, FB)
+            if index then return index end
+        end
+        local rows = BG.Loot.encounterNames[FB]
+        if rows and bossName then
+            bossName = NormalizeEncounterName(bossName)
+            for index, names in ipairs(rows) do
+                for _, name in ipairs(names) do
+                    if NormalizeEncounterName(name) == bossName then return index end
+                end
+            end
+        end
+    end
     local function IsBWLsod_boss5orboss6(bossID)
         if BG.IsVanilla_Sod and (bossID == 614 or bossID == 615) then
             return 5
@@ -293,7 +312,7 @@ BG.Init(function()
     end
     -- 获取BOSS战ID
     BG.RegisterEvent("ENCOUNTER_START", function(self, event, ...)
-        local bossID = ...
+        local bossID, bossName = ...
         local FB = BG.FB2
         if not FB then return end
         start = true
@@ -301,7 +320,7 @@ BG.Init(function()
             numb = IsBWLsod_boss5orboss6(bossID)
             lasttime = GetTime()
         else
-            local _numb = BG.GetBossIndexByBossID(bossID)
+            local _numb = GetEncounterIndex(FB, bossID, bossName)
             if _numb then
                 numb = _numb
                 lasttime = GetTime()
@@ -309,7 +328,7 @@ BG.Init(function()
         end
     end)
     BG.RegisterEvent("ENCOUNTER_END", function(self, event, ...)
-        local bossID, _, _, _, success = ...
+        local bossID, bossName, _, _, success = ...
         local FB = BG.FB2
         if not FB then return end
         if bossID == 1191 or success == 1 then
@@ -317,7 +336,7 @@ BG.Init(function()
                 numb = IsBWLsod_boss5orboss6(bossID)
                 lasttime = GetTime()
             else
-                local _numb = BG.GetBossIndexByBossID(bossID)
+                local _numb = GetEncounterIndex(FB, bossID, bossName)
                 if _numb then
                     numb = _numb
                     lasttime = GetTime()

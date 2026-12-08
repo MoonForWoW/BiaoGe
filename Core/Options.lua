@@ -3769,7 +3769,7 @@ BG.Init(function()
             end
 
             -- 启用批量邮寄工资
-            do
+            if ns.enableSendMail then
                 h = h + 30
 
                 local name = "enableSendMail"

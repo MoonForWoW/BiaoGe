@@ -769,7 +769,7 @@ BG.Init(function()
         end
 
         -- 进组欢迎语
-        if not (BG.IsRetail or BG.IsForever) then
+        if not BG.IsRetail then
             BG.WelcomeMainFrame = CreateFrame("Frame", "BiaoGeWelcomeMainFrame", BG.MainFrame)
             do
                 local mainFrame = BG.WelcomeMainFrame
@@ -2543,28 +2543,9 @@ BG.Init(function()
             -- end
         end
     end)
-    -- 屏蔽你太快了
-    do
-        local oldFuc = UIErrorsFrame.AddMessage
-
-        local blockedErrorTexts = {
-            ERR_GENERIC_THROTTLE, -- "你太快了"
-        }
-
-        -- 自定义的过滤方法
-        function UIErrorsFrame:AddMessage(text, ...)
-            if not text then
-                return oldFuc(self, text, ...)
-            end
-
-            for _, blockedText in ipairs(blockedErrorTexts) do
-                if text == blockedText then
-                    return
-                end
-            end
-
-            return oldFuc(self, text, ...)
-        end
+    -- 屏蔽“你太快了”
+    if UIErrorsFrame.SetMessageTypeEnabled and LE_GAME_ERR_GENERIC_THROTTLE then
+        UIErrorsFrame:SetMessageTypeEnabled(LE_GAME_ERR_GENERIC_THROTTLE, false)
     end
     -- 橙片单价
     do
@@ -2727,12 +2708,6 @@ BG.Init(function()
             C_Timer.After(10, function()
                 close = true
             end)
-        end)
-
-        BG.After(10, function()
-            if not IsTestVer() and BG.GetVerNum(BG.ver) < 11500 then
-                BG.SendSystemMessage(L["你的BiaoGe插件存在问题，请删除本地插件再重新安装一次（需要大退）。"])
-            end
         end)
     end
     -- abc:Hide()

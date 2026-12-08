@@ -1,11 +1,12 @@
 local AddonName, ns = ...
 
-if BG.IsRetail or BG.IsForever then return end
+if BG.IsRetail then return end
 
 local LibBG            = ns.LibBG
 local L                = ns.L
 
 local After            = C_Timer.After
+local SendChatMessage  = BG.IsForever and C_ChatInfo.SendChatMessage or SendChatMessage
 
 local IsAddOnLoaded    = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 local GetAddOnMetadata = GetAddOnMetadata or C_AddOns.GetAddOnMetadata
@@ -333,7 +334,9 @@ BG.Init2(function()
                     BG.ClearFocus()
                 end
                 LibBG:SetItemButton(info, {
-                    icon = "Interface/Buttons/UI-GuildButton-PublicNote-Up", size = 15, hoverOnly = false,
+                    icon = "Interface/Buttons/UI-GuildButton-PublicNote-Up",
+                    size = 15,
+                    hoverOnly = false,
                     tooltipTitle = L["模版改名"],
                     func = function(control, item)
                         LibBG:CloseDropDownMenus()
@@ -406,7 +409,10 @@ BG.Init2(function()
     -- 发送消息
     local addonName = "MeetingHorn"
     local MeetingHorn, LFG, Activity, CreatorFrame, hasActivity, MeetingHornFrame
-    if IsAddOnLoaded(addonName) then
+    local function IsListedLeader()
+        return C_LFGList.HasActiveEntryInfo() and (not IsInGroup(1) or UnitIsGroupLeader("player"))
+    end
+    if not BG.IsForever and IsAddOnLoaded(addonName) then
         local ver = GetAddOnMetadata(addonName, "Version"):gsub("%-%d+", ""):gsub("%D", "")
         ver = tonumber(ver)
         BG.hasMeetingHorn = true
@@ -417,7 +423,23 @@ BG.Init2(function()
         end
     end
 
-    if BG.hasMeetingHorn then
+    if BG.IsForever then
+        local function UpdateNativeListing()
+            local isListedLeader = IsListedLeader()
+            if isListedLeader then
+                hasActivity = true
+                mainButton:UpdateTextColor()
+            else
+                After(2, function()
+                    hasActivity = IsListedLeader()
+                    mainButton:UpdateTextColor()
+                end)
+            end
+        end
+        hasActivity = IsListedLeader()
+        BG.RegisterEvent({ "PLAYER_ENTERING_WORLD", "LFG_LIST_ACTIVE_ENTRY_UPDATE",
+            "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED" }, UpdateNativeListing)
+    elseif BG.hasMeetingHorn then
         MeetingHorn = LibStub("AceAddon-3.0"):GetAddon(addonName)
         LFG = MeetingHorn:GetModule('LFG', 'AceEvent-3.0', 'AceTimer-3.0', 'AceComm-3.0', 'LibCommSocket-3.0')
         if BG.isOldMeetingHorn then
@@ -472,7 +494,9 @@ BG.Init2(function()
         if func then
             C_Timer.NewTicker(1, func)
         end
+    end
 
+    if BG.IsForever or BG.hasMeetingHorn then
         local sendtimer = CreateFrame("Frame")
         -- 发送消息
         do
@@ -489,7 +513,11 @@ BG.Init2(function()
             local strTeam = ERR_JOINED_GROUP_S:gsub("%%s", "(.+)")
             BG.RegisterEvent("CHAT_MSG_SYSTEM", function(self, event, msg)
                 if BiaoGe.welcome.choose ~= 1 then return end
+                if BG.IsSecret(msg) then return end
+                if BG.InChatMessagingLockdown() then return end
                 if not hasActivity then return end
+                local name = msg:match(strRaid) or msg:match(strTeam)
+                if not name then return end
                 local needSendMSG = {}
                 for i = 1, 3 do
                     local bt = welcomeframe.child[i].bt
@@ -499,14 +527,13 @@ BG.Init2(function()
                     end
                 end
                 if not next(needSendMSG) then return end
-
-                local name = msg:match(strRaid) or msg:match(strTeam)
-                if name and not name:find("[| ]") then
+                if not name:find("[| ]") then
                     local channel = GetChannel()
                     After(1, function()
                         local late = 0
                         for _, text in ipairs(needSendMSG) do
                             After(late, function()
+                                if BG.InChatMessagingLockdown() then return end
                                 SendChatMessage(text, channel, nil, name)
                             end)
                             late = late + BG.tongBaoSendCD
@@ -528,6 +555,7 @@ BG.Init2(function()
         -- 屏蔽消息
         do
             local function Ban(self, event, msg, player, l, cs, t, flag, channelId, ...)
+                if BG.IsSecret(msg) then return end
                 if BiaoGe.welcome.choose == 1 and BiaoGe.welcome.ban == 1 and sendtimer.sending then
                     for i = 1, 3 do
                         local bt = welcomeframe.child[i].bt
@@ -650,6 +678,9 @@ BG.Init2(function()
             if hasActivity then
                 color = { 0, 1, 0 }
                 text = L["启用进组欢迎语（生效中）"]
+            elseif BG.IsForever then
+                color = { 1, 0, 0 }
+                text = L["启用进组欢迎语（需在队伍查找器创建活动）"]
             else
                 color = { 1, 0, 0 }
                 text = L["启用进组欢迎语（需要创建集结号活动才生效）"]

@@ -593,9 +593,8 @@ BG.Init(function()
                 self:StartMoving()
             end)
             f:SetScript("OnMouseUp", function(self) self:StopMovingOrSizing() end)
-
-            f.CloseButton = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-            f.CloseButton:SetPoint("TOPRIGHT", 2, 2)
+            
+            BG.CreateCloseButton(f)
 
             local title = f:CreateFontString()
             title:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")

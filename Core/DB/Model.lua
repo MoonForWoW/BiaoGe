@@ -429,6 +429,11 @@ function BG.CreateBossModel()
         model:SetPitch(0)
         model:SetRoll(0)
         -- CreateAllTestButton(model)
+        local model = CreateBossModel("KZtitan", 10, 0, -25, 15690, 0.5) -- 玛克扎尔王子
+        model:SetPosition(0, 0, 0)
+        model:SetFacing(-0.3)
+        model:SetPitch(0)
+        model:SetRoll(0)
     end
     if BG.IsCTM then
         local model = CreateBossModel("BOT", 5, 40, 110, 45213, 0.7)

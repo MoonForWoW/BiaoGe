@@ -601,31 +601,36 @@ function BG.HopeUI(FB)
                     local targetName = BG.GN("t")
                     if BiaoGe.HopeSendChannel == "RAID" then
                         if not IsInRaid(1) then
-                            SendSystemMessage(L["不在团队，无法通报"])
+                            BG.SendSystemMessage(L["不在团队，无法通报"])
                             BG.PlaySound(1)
                             return
                         end
                     end
                     if BiaoGe.HopeSendChannel == "PARTY" then
                         if not IsInGroup() then
-                            SendSystemMessage(L["不在队伍，无法通报"])
+                            BG.SendSystemMessage(L["不在队伍，无法通报"])
                             BG.PlaySound(1)
                             return
                         end
                     end
                     if BiaoGe.HopeSendChannel == "GUILD" then
                         if not IsInGuild() then
-                            SendSystemMessage(L["没有公会，无法通报"])
+                            BG.SendSystemMessage(L["没有公会，无法通报"])
                             BG.PlaySound(1)
                             return
                         end
                     end
                     if BiaoGe.HopeSendChannel == "WHISPER" then
                         if not targetName then
-                            SendSystemMessage(L["没有目标，无法通报"])
+                            BG.SendSystemMessage(L["没有目标，无法通报"])
                             BG.PlaySound(1)
                             return
                         end
+                    end
+                    if BG.InChatMessagingLockdown() then
+                        BG.SendSystemMessage(L["BOSS战中，无法通报。"])
+                        BG.PlaySound(1)
+                        return
                     end
 
                     self:SetEnabled(false)
@@ -634,24 +639,25 @@ function BG.HopeUI(FB)
                     end)
                     local channel = BiaoGe.HopeSendChannel
 
-                    local text = L["———我的心愿———"]
-                    SendChatMessage(text, channel, nil, targetName)
+                    SendChatMessage(L["———我的心愿———"], channel, nil, targetName)
 
                     local tbl = CreateList(n, true)
                     if #tbl == 0 then
-                        BG.After(BG.tongBaoSendCD, function()
-                            text = L["没有心愿"]
-                            SendChatMessage(text, channel, nil, targetName)
-                        end)
-                    else
-                        local t = BG.tongBaoSendCD
-                        for _, text in ipairs(tbl) do
-                            BG.After(t, function()
-                                SendChatMessage(text, channel, nil, targetName)
-                            end)
-                            t = t + BG.tongBaoSendCD
+                        tbl[1] = L["没有心愿"]
+                    end
+                    local index = 1
+                    local function SendNext()
+                        if BG.InChatMessagingLockdown() then
+                            BG.SendSystemMessage(L["BOSS战中，无法通报。"])
+                            return
+                        end
+                        SendChatMessage(tbl[index], channel, nil, targetName)
+                        index = index + 1
+                        if tbl[index] then
+                            BG.After(BG.tongBaoSendCD, SendNext)
                         end
                     end
+                    BG.After(BG.tongBaoSendCD, SendNext)
                     BG.PlaySound(2)
                 end)
             end
@@ -809,7 +815,7 @@ function BG.HopeDaoChuUI()
                         BG.UpdateItemLib_RightHope_All()
 
                         BG.After(0.2, function()
-                            SendSystemMessage(BG.BG .. BG.STC_g1(format(
+                            BG.SendSystemMessage(BG.STC_g1(format(
                                 L["心愿清单导入成功：%s，一共导入%s件装备。"], BG.GetFBinfo(FB, "shortName"), count)))
                         end)
                     end

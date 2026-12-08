@@ -236,20 +236,28 @@ local faction = UnitFactionGroup("player")
 BG.IsAlliance = faction == "Alliance" or nil
 BG.IsHorde = faction == "Horde" or nil
 
-function BG.GFN(name)
-    if not name then return end
-    local name, realm = strsplit("-", name)
-    realm = realm or BG.realmName
-    return name .. "-" .. realm
-end
-
-function BG.GSN(name)
-    if not name then return end
-    local name, realm = strsplit("-", name)
-    if not realm or realm == "" or realm == BG.realmName then
+if BG.IsForever then
+    BG.GFN = function(name)
         return name
-    else
+    end
+    BG.GSN = function(name)
+        return name
+    end
+else
+    BG.GFN = function(name)
+        if not name then return end
+        local name, realm = strsplit("-", name)
+        realm = realm or BG.realmName
         return name .. "-" .. realm
+    end
+    BG.GSN = function(name)
+        if not name then return end
+        local name, realm = strsplit("-", name)
+        if not realm or realm == "" or realm == BG.realmName then
+            return name
+        else
+            return name .. "-" .. realm
+        end
     end
 end
 

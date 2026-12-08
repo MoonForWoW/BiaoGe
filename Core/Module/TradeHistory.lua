@@ -36,6 +36,11 @@ end
 
 local SendSystemMessage = BG.SendSystemMessage
 
+local function SendTradeMessage(template, channel, target, details)
+    if BG.InChatMessagingLockdown() then return end
+    SendChatMessage(format(template, channel == "WHISPER" and L["你"] or target, details), channel, nil, target)
+end
+
 local function AddIconByLink(link)
     local icon = select(5, GetItemInfoInstant(link))
     return AddTexture(icon)
@@ -191,7 +196,7 @@ local function RoadTrade()
                             msg = giveText .. getText
                         end
 
-                        SendChatMessage(logo .. format(L["与<%s>交易成功！%s"], channel == "WHISPER" and L["你"] or target, msg), channel, nil, target)
+                        SendTradeMessage(logo .. L["与<%s>交易成功！%s"], channel, target, msg)
                     end
                 elseif text == ERR_TRADE_CANCELLED or text == ERR_TRADE_BAG_FULL or text == ERR_TRADE_TARGET_BAG_FULL then
                 end
@@ -215,8 +220,7 @@ local function RoadTrade()
                                     return
                                 end
                             end
-                            SendChatMessage(logo .. format(L["与<%s>交易失败！"], channel == "WHISPER" and L["你"] or target),
-                                channel, nil, target)
+                            SendTradeMessage(logo .. L["与<%s>交易失败！"], channel, target)
                         end
                     end
                 end)
@@ -515,7 +519,9 @@ local function RoadTrade()
                                 UpdateButtons()
                             end
                             LibBG:SetItemButton(info, {
-                                icon = "Interface/RaidFrame/ReadyCheck-NotReady", size = 15, hoverOnly = true,
+                                icon = "Interface/RaidFrame/ReadyCheck-NotReady",
+                                size = 15,
+                                hoverOnly = true,
                                 tooltipTitle = L["删除该角色"],
                                 func = function(control, item)
                                     control.realmID, control.player = strsplit("-", item.arg1)

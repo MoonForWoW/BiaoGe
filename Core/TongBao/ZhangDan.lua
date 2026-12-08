@@ -17,17 +17,20 @@ BG.TongBaoButtons = {}
 local step = 2
 local updateFrame = CreateFrame("Frame")
 updateFrame.errorCount = 0
+local function StopSending(self)
+    self:SetScript("OnUpdate", nil)
+    self:UnregisterEvent("CHAT_MSG_SYSTEM")
+    local callback = self.callback
+    self.callback = nil
+    if callback then callback() end
+end
+
 updateFrame:SetScript("OnEvent", function(self, event, msg)
     if event == "CHAT_MSG_SYSTEM" and not BG.IsSecret(msg) and msg == ERR_CHAT_THROTTLED then
         self.errorCount = self.errorCount + 1
         if self.errorCount >= 5 then
-            self:SetScript("OnUpdate", nil)
-            self:UnregisterEvent("CHAT_MSG_SYSTEM")
             BG.SendSystemMessage(L["|cffff0000由于服务器聊天限流，通报已被停止。"])
-            if self.callback then
-                self.callback()
-                self.callback = nil
-            end
+            StopSending(self)
         end
     end
 end)
@@ -57,15 +60,16 @@ function BG.SendMsgToRaid(tbl, dalay, callback)
         updateFrame.callback = callback
         updateFrame:SetScript("OnUpdate", function(self, t)
             if not db[index] then
-                self:SetScript("OnUpdate", nil)
-                if self.callback then
-                    self.callback()
-                    self.callback = nil
-                end
+                StopSending(self)
                 return
             end
             self.t = self.t + t
             if self.t >= BG.tongBaoSendCD then
+                if BG.InChatMessagingLockdown() then
+                    BG.SendSystemMessage(L["BOSS战中，无法通报。"])
+                    StopSending(self)
+                    return
+                end
                 self.t = 0
                 for _, msg in ipairs(db[index]) do
                     SendChatMessage(msg, channel)
@@ -92,6 +96,11 @@ function BG.IsErrorSendChannel()
     end
     if (channel == "SAY" or channel == "YELL") and not IsInInstance() then
         BG.SendSystemMessage(L["该频道需在副本内才能通报。"])
+        BG.PlaySound(1)
+        return true
+    end
+    if BG.InChatMessagingLockdown() then
+        BG.SendSystemMessage(L["BOSS战中，无法通报。"])
         BG.PlaySound(1)
         return true
     end

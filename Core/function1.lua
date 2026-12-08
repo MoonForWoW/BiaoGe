@@ -1136,3 +1136,7 @@ function BG.GetPresetMoney(item, FB)
         end
     end
 end
+
+function BG.InChatMessagingLockdown()
+    return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
+end

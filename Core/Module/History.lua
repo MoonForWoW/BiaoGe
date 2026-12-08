@@ -303,6 +303,10 @@ function BG.HistoryUI()
             elseif button == "RightButton" and IsInRaid(1) then
                 local leader = BG.masterLooter or BG.raidLeader
                 if leader then
+                    if BG.InChatMessagingLockdown() then
+                        BG.SendSystemMessage(L["BOSS战中，无法使用。"])
+                        return
+                    end
                     SendChatMessage(msg, "WHISPER", nil, leader)
                 end
             end
@@ -575,7 +579,7 @@ function BG.HistoryUI()
                 for i, v in ipairs(BiaoGe.HistoryList[FB]) do
                     if i ~= BG.History.GaiMingNum then
                         if v[2] == text then
-                            SendSystemMessage(BG.BG .. BG.STC_r1(L["不能使用该名字，因为跟其他历史表格重名！"]))
+                            BG.SendSystemMessage(BG.STC_r1(L["不能使用该名字，因为跟其他历史表格重名！"]))
                             return
                         end
                     end

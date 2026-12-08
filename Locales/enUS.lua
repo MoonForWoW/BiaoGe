@@ -25,10 +25,8 @@ do --英语说明书
         " ",
     }
     ns.updateText_now = {
-
     }
     ns.updateText_before = {
-
     }
 end
 
@@ -102,27 +100,27 @@ do
 
     -- Forever
     do
-        L["深痕族母"] = "Broodmother Deepmark"
-        L["恐网者卡利斯"] = "Kalis the Dreadweaver"
-        L["阿梅斯拉克斯"] = "Ametharax"
-        L["拉弗斯与达莉莎"] = "Ravus and Dalisa"
-        L["长者纠爪"] = "Elder Clutchclaw"
+        L["寒嚎"] = "Chillhowl"
+        L["恐网者卡利斯"] = "Khalith the Dreadspinner"
+        L["阿梅斯拉克斯"] = "Amethrax"
+        L["拉弗斯与达莉莎"] = "Ravus and Darlissa"
+        L["长者纠爪"] = "Elder Tangleclaw"
         L["悲伤之井"] = "Well of Sorrow"
-        L["德利纳尔·歌木"] = "Derlinar Songwood"
-        L["索尼娅·暗影之谷"] = "Sonia Shadowvale"
+        L["德利纳尔·歌木"] = "Del'lynar Songwood"
+        L["索尼娅·暗影之谷"] = "Sonya Darkhallow"
         L["班达拉尔"] = "Bandalar"
-        L["迷时军团"] = "Lost-Time Legion"
-        L["老暮暗潜伏者"] = "Old Duskshadow Lurker"
-        L["卡斯里斯"] = "Katheris"
-        L["长者敏德雷尔"] = "Elder Mendrell"
-        L["荆棘议会"] = "Thorn Council"
-        L["荒野之王"] = "King of the Wild"
-        L["腐朽古树"] = "Withered Ancient"
+        L["迷时军团"] = "Time-Lost Battalion"
+        L["老暮暗潜伏者"] = "Old Gloomlurker"
+        L["卡斯里斯"] = "Kathris"
+        L["长者敏德雷尔"] = "Elder Minderel"
+        L["荆棘议会"] = "Council of Thorns"
+        L["荒野之王"] = "The Wild King"
+        L["腐朽古树"] = "Ancient of Decay"
         L["希尔维斯翠丝"] = "Sylvestris"
-        L["加拉里斯"] = "Galaris"
-        L["阿娜拉·寒风"] = "Annara Coldwind"
+        L["加拉里斯"] = "Gharalis"
+        L["阿娜拉·寒风"] = "Anara Chillwind"
         L["追踪者静风"] = "Tracker Stillwind"
-        L["缚梦者尼苏斯"] = "Nisus the Dreambinder"
+        L["缚梦者尼苏斯"] = "Nythus the Dreambound"
     end
 
     -- Retail
@@ -447,15 +445,15 @@ do
         L["猎手阿图门"] = "Attumen the Huntsman"
         L["莫罗斯"] = "Moroes"
         L["贞节圣女"] = "Maiden of Virtue"
-        L["歌剧院"] = "Opera Hall"
+        L["歌剧院"] = "Opera Event"
         L["馆长"] = "The Curator"
         L["邪蹄"] = "Illhoof"
         L["埃兰之影"] = "Shade of Aran"
-        L["虚空幽龙"] = "Nightbane"
+        L["虚空幽龙"] = "Netherspite"
         L["国际象棋"] = "Chess Event"
         L["玛克扎尔王子"] = "Prince Malchezaar"
         L["夜之魇"] = "Nightbane"
-        L["莫加尔大王"] = "Gruul the King"
+        L["莫加尔大王"] = "High King Maulgar"
         L["屠龙者格鲁尔"] = "Gruul the Dragonkiller"
         L["玛瑟里顿"] = "Magtheridon"
         L["埃基尔松"] = "Akil'zon"
@@ -978,6 +976,8 @@ do
     L["|cffff0000由于服务器聊天限流，通报已被停止。"] = "|cffff0000Notification has been stopped due to server chat rate limiting.|r"
     L["该频道需在副本内才能通报。"] = "Notifications in this channel are only available inside instances."
     L["没有公会，无法通报。"] = "Cannot send notifications without a guild."
+    L["BOSS战中，无法通报。"] = "Cannot announce during a boss encounter."
+    L["BOSS战中，无法使用。"] = "This feature is unavailable during a boss encounter."
     L["不在团队，无法通报。"] = "Cannot send notifications without being in a raid group."
     L["该模块已被禁用"] = "This module has been disabled"
     L["禁用该模块"] = "Disable this module"
@@ -1009,6 +1009,7 @@ do
     L["毒蛇风暴"] = "SSC&TK"
     L["P4双本"] = "ZG&TOC"
     L["P5双本"] = "ZA&SW"
+    L["P7三本"] = "KZ&Gruul&Mag"
     L["时光徽章历史价格"] = "Timeworn Badge Historical Prices"
     L["本次交易记为罚款"] = "Record this transaction as a fine"
     L["事由"] = "Subject matter"
@@ -3187,6 +3188,7 @@ do
     L["启用进组欢迎语"] = "Enable group welcome messages"
     L["启用进组欢迎语（生效中）"] = "Enable group welcome messages (active)"
     L["启用进组欢迎语（需要创建集结号活动才生效）"] = "Enable group welcome messages (requires an active Meeting Stone listing)"
+    L["启用进组欢迎语（需在队伍查找器创建活动）"] = "Enable group welcome messages (list your group in Group Finder)"
     L["当有人进组时，自动密语对方。"] = "Automatically whisper players when they join the group."
     L["当有人进组时，自动密语对方。一个输入框为一条密语。"] = "Automatically message players when they join. Each input box is sent as a separate message."
     L["点击黄色齿轮修改密语内容。"] = "Click the yellow gear to edit the message."
@@ -3295,8 +3297,8 @@ do
     L["组队排本的职责确认框自动确认"] = "Automatically Confirm Dungeon Role Checks"
     L["<%s> 金团表格"] = "<%s> Gold Group Table"
     L["巴罗深渊"] = "Barrow Deeps"
-    L["深穴"] = "The Deeps"
-    L["海加尔峰"] = "Mount Hyjal"
+    L["深穴"] = "Barrow Deeps"
+    L["海加尔峰"] = "Hyjal Summit"
     L["奶强+少量法强"] = "Healing Power + Minor Spell Damage"
     L["|cffFFFFFF提示：|r角色总览功能已独立到ZongLan插件，可在各平台免费下载"] = "|cffFFFFFFNotice:|r Character Overview has moved to the standalone ZongLan addon, available free on all platforms."
     L["|cff00BFFF<%s>金团表格|r"] = "|cff00BFFF<%s> Gold Group Table|r"

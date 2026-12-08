@@ -278,6 +278,8 @@ do
                 { 3, 3, 3, 4, 5, 5, 7, 4, 4, 4, 4, 4, 5, 18, 5, }, 6)
             AddDB("ULDtitan", mainFrameWidth, 980, 3, 16, { 0, 8, 15 }, nil, nil,
                 { 5, 4, 4, 5, 5, 4, 4, 5, 5, 5, 5, 5, 6, 5, 25, 5, }, 6)
+            AddDB("KZtitan", mainFrameWidth, 915, 3, 16, { 0, 8, 15 }, nil, nil,
+                { 4, 4, 4, 4, 5, 4, 4, 4, 4, 5, 4, 4, 6, 6, 20, 5, }, 5)
         end
         if BG.IsCTM then
             AddDB("BOT", mainFrameWidth2, 830, 4, 15, { 0, 5, 10, 14 }, { "N", "H" }, nil,
@@ -385,8 +387,8 @@ do
             for _, info in ipairs(BG.FBfromBossPosition.UBRSforever) do
                 info.localName = L["黑石塔上层"]
             end
-            AddDB("BDforever", -100, "P1", 10, nil, nil, nil, L['深穴'])
-            AddDB("HSforever", -100, "P1", 20, nil, nil, nil, L['海加尔峰'])
+            AddDB("BDforever", 3052, "P1", 10, nil, nil, nil, L['深穴'])
+            AddDB("HSforever", 2981, "P1", 20, nil, nil, nil, L['海加尔峰'])
             AddDB("OLforever", 249, "P1", 40, nil, nil, nil)
         end
         if BG.IsTBC then
@@ -519,6 +521,15 @@ do
 
             AddDB("ULDtitan", 603, "P6", 25)
             BG.spFB.ULDtitan = { 270187 }
+
+            local FB = "KZtitan"
+            AddDB(FB, 532, "P7", 25, nil, nil, { 1, 11 }, L["P7三本"])
+            BG.FBIDtable[565] = FB -- 格鲁尔的巢穴
+            BG.bossPositionStartEnd[565] = { 12, 13 }
+            for i = 12, 13 do
+                BG.FBfromBossPosition[FB][i] = { name = "GL", localName = GetRealZoneText(565) }
+            end
+            AddOneBoss(FB, 544, 14, "ML") -- 玛瑟里顿的巢穴
         end
         if BG.IsCTM then
             BG.FB1 = "DS"

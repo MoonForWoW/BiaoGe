@@ -1,6 +1,5 @@
 local AddonName, ns = ...
 
-
 local LibBG = ns.LibBG
 local L = ns.L
 
@@ -14,6 +13,8 @@ local AddTexture = ns.AddTexture
 local SendSystemMessage = ns.SendSystemMessage
 local After = C_Timer.After
 local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
+
+ns.enableSendMail = not BG.IsNewUI
 
 local function ToGold(copper)
     return floor(copper / 10000)
@@ -29,6 +30,7 @@ local function RoadSendMail()
 
     BiaoGe.options.enableSendMail = BiaoGe.options.enableSendMail or 1
     if BiaoGe.options.enableSendMail == 0 then return end
+    if not ns.enableSendMail then return end
 
     local choose = {}
     local chooseBackdropColor = { 0, 1, 0, .2 }
@@ -40,7 +42,7 @@ local function RoadSendMail()
     local mainFrame
     local MAXLETTER1 = 50
     local MAXLETTER2 = 450
-    local sendStartTime = BG.IsTitan and 1.5 or .5
+    local sendStartTime = (BG.IsTitan or BG.IsNewUI) and 1.5 or .5
     local sendCD = sendStartTime + .5
     local sendTimeOutCD = sendCD + 1
 
@@ -1067,7 +1069,7 @@ local function RoadSendMail()
             t:SetText(MAIL_SUBJECT_LABEL)
             t:SetJustifyH("RIGHT")
             local text1 = t
-            local edit = CreateFrame("EditBox", nil, mainFrame,  BG.editTemplate)
+            local edit = CreateFrame("EditBox", nil, mainFrame, BG.editTemplate)
             edit:SetSize(170, 20)
             edit:SetPoint("LEFT", text1, "RIGHT", 10, 0)
             edit:SetAutoFocus(false)
@@ -1265,7 +1267,7 @@ local function RoadSendMail()
             t:SetText(L["邮寄金额："])
             t:SetJustifyH("RIGHT")
             local text = t
-            local edit = CreateFrame("EditBox", nil, mainFrame,  BG.editTemplate)
+            local edit = CreateFrame("EditBox", nil, mainFrame, BG.editTemplate)
             edit:SetSize(100, 20)
             edit:SetPoint("LEFT", text, "RIGHT", 10, 0)
             edit:SetAutoFocus(false)

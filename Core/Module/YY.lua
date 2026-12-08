@@ -667,8 +667,8 @@ BG.Init(function()
     local starttime
     local UpdateFrame = CreateFrame("Frame")
     do
-        Y.yykey = "[yY]*[yY][：:_/%-%s]*([%d%s][%d%s][%d%s][%d%s]*%d+)"
-        Y.yykey2 = "(%d+[%d%s][%d%s][%d%s][%d%s]*)[：:_/%-%s]*[yY][yY]*"
+        Y.yykey = "%f[%a][yY]+[：:_/%-%s]*([%d%s][%d%s][%d%s][%d%s]*%d+)"
+        Y.yykey2 = "(%d+[%d%s][%d%s][%d%s][%d%s]*)[：:_/%-%s]*[yY]+%f[^%a]"
         Y.yykey3 = "[歪]*歪[：:_/%-%s]*([%d%s][%d%s][%d%s][%d%s]*%d+)"
         ns.yykey = Y.yykey
 

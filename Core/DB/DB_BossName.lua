@@ -245,13 +245,13 @@ do
     AddDB("UBRSforever", boss)
 
     local boss = {
-        { name = L["深痕族母"], color = "8B4513" }, -- 深穴熊怪首领：土褐色
-        { name = L["恐网者卡利斯"], color = "9932CC" }, -- 恐惧与蛛网：暗紫色
-        { name = L["阿梅斯拉克斯"], color = "8A2BE2" }, -- 神秘蛛魔：紫罗兰色
-        { name = L["拉弗斯与达莉莎"], color = "FF8C00" }, -- 双人战与爆炸物：橙色
+        { name = L["寒嚎"], color = "8B4513" }, -- 土褐色
         { name = L["长者纠爪"], color = "228B22" }, -- 德鲁伊熊形态：森林绿
+        { name = L["恐网者卡利斯"], color = "9932CC" }, -- 恐惧与蛛网：暗紫色
         { name = L["悲伤之井"], color = "87CEFA" }, -- 被腐化的哀伤之水：浅天蓝
+        { name = L["阿梅斯拉克斯"], color = "8A2BE2" }, -- 神秘蛛魔：紫罗兰色
         { name = L["德利纳尔·歌木"], color = "2E8B57" }, -- 林地德鲁伊：海洋绿
+        { name = L["拉弗斯与达莉莎"], color = "FF8C00" }, -- 双人战与爆炸物：橙色
         { name = L["索尼娅·暗影之谷"], color = "FF6347" }, -- 最终首领与黑暗意象：珊瑚红
     }
     Addother(boss)
@@ -259,18 +259,18 @@ do
 
     local boss = {
         { name = L["班达拉尔"], color = "3CB371" }, -- 森林守护者：翠绿
-        { name = L["迷时军团"], color = "ADD8E6" }, -- 迷失时空的军团：浅钢蓝
-        { name = L["老暮暗潜伏者"], color = "BA55D3" }, -- 阴影潜伏者：亮紫
-        { name = L["卡斯里斯"], color = "E6E6FA" }, -- 鬼魅亡灵：淡紫白
-        { name = L["长者敏德雷尔"], color = "90EE90" }, -- 自然长老：浅绿
-        { name = L["荆棘议会"], color = "32CD32" }, -- 荆棘与自然魔法：酸橙绿
-        { name = L["荒野之王"], color = "FFD700" }, -- 荒野之王：金色
         { name = L["腐朽古树"], color = "CD853F" }, -- 腐朽树灵：沙褐色
+        { name = L["迷时军团"], color = "ADD8E6" }, -- 迷失时空的军团：浅钢蓝
         { name = L["希尔维斯翠丝"], color = "9370DB" }, -- 暮歌与月夜：中紫
+        { name = L["老暮暗潜伏者"], color = "BA55D3" }, -- 阴影潜伏者：亮紫
         { name = L["加拉里斯"], color = "40E0D0" }, -- 深渊之力：青绿
+        { name = L["卡斯里斯"], color = "E6E6FA" }, -- 鬼魅亡灵：淡紫白
         { name = L["阿娜拉·寒风"], color = "87CEEB" }, -- 寒风冰霜：天蓝
+        { name = L["长者敏德雷尔"], color = "90EE90" }, -- 自然长老：浅绿
         { name = L["追踪者静风"], color = "F0E68C" }, -- 追踪者：卡其黄
+        { name = L["荆棘议会"], color = "32CD32" }, -- 荆棘与自然魔法：酸橙绿
         { name = L["缚梦者尼苏斯"], color = "FF69B4" }, -- 梦境束缚与恐惧：亮粉紫
+        { name = L["荒野之王"], color = "FFD700" }, -- 荒野之王：金色
     }
     Addother(boss)
     AddDB("HSforever", boss)
@@ -577,6 +577,26 @@ do
         { name = L["奥尔加隆"], color = "00BFFF", },
     }
     local FB = "ULDtitan"
+    Addother(boss)
+    AddDB(FB, boss)
+
+    local boss = {
+        { name = L["猎手阿图门"], color = "32CD32" },
+        { name = L["莫罗斯"], color = "87CEFA" },
+        { name = L["贞节圣女"], color = "FFFF00" },
+        { name = L["歌剧院"], color = "9932CC" },
+        { name = L["馆长"], color = "00BFFF" },
+        { name = L["邪蹄"], color = "CC6600" },
+        { name = L["埃兰之影"], color = "FF7F50" },
+        { name = L["虚空幽龙"], color = "D3D3D3" },
+        { name = L["国际象棋"], color = "7B68EE" },
+        { name = L["玛克扎尔王子"], color = "FF3300" },
+        { name = L["夜之魇"], color = "FF3300" },
+        { name = L["莫加尔大王"], color = "CC6600" },
+        { name = L["屠龙者格鲁尔"], color = "CC6600" },
+        { name = L["玛瑟里顿"], color = "32CD32" },
+    }
+    local FB = "KZtitan"
     Addother(boss)
     AddDB(FB, boss)
 end
