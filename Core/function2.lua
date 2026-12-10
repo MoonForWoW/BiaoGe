@@ -517,6 +517,12 @@ do
         end
         local name, link, quality, level, _, _, _, _, _, Texture, _, typeID, _, bindType = GetItemInfo(self.itemID)
         self.link = link
+        if not link then
+            local text = name or format(L["%s（数据缺失）"], tostring(itemID or self.itemID))
+            self:SetText("|cff808080" .. text .. "|r")
+            self:SetCursorPosition(0)
+            return
+        end
 
         if not BG.AddHText(BG.FB1, link, itemID, self) then
             self:SetText(link)
@@ -637,6 +643,7 @@ do
                     end)
 
                     bt:SetScript("OnEnter", function(self)
+                        if not self.link then SetButtonText(self) end
                         if self.link then
                             local point
                             if BG.ButtonIsInRight(self) then
@@ -701,10 +708,6 @@ do
                                 end
                                 BG.FrameZhuangbeiList:Hide()
                             end
-                        else
-                            self.owner:SetText("")
-                            self.owner:ClearFocus()
-                            BG.FrameZhuangbeiList:Hide()
                         end
                     end)
                 end

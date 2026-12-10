@@ -429,7 +429,7 @@ function BG.CreateBossModel()
         model:SetPitch(0)
         model:SetRoll(0)
         -- CreateAllTestButton(model)
-        local model = CreateBossModel("KZtitan", 10, 0, -25, 15690, 0.5) -- 玛克扎尔王子
+        local model = CreateBossModel("KZtitan", 11, 0, -25, 15690, 0.5) -- 玛克扎尔王子
         model:SetPosition(0, 0, 0)
         model:SetFacing(-0.3)
         model:SetPitch(0)
@@ -523,9 +523,9 @@ function BG.CreateBossModel()
 
         local model = CreateBossModel("VA", 8, 0, 30, 268956, 1.1)
         model:SetPosition(-60, 0, 0) -- Z,X,Y
-        model:SetFacing(-.2)          -- 左右
-        model:SetPitch(0)           -- 上下
-        model:SetRoll(0)            -- 倾斜
+        model:SetFacing(-.2)         -- 左右
+        model:SetPitch(0)            -- 上下
+        model:SetRoll(0)             -- 倾斜
         -- CreateAllTestButton(model)
     end
     if BG.IsForever then
@@ -542,5 +542,17 @@ function BG.CreateBossModel()
         model:SetPitch(1)
         model:SetRoll(-0.1)
         -- CreateAllTestButton(model)
+
+        local model = CreateBossModel("BDforever", 8, 5, -20, 259912, 0.5) -- 索尼娅·暗影之谷
+        model:SetPosition(0, 0, 0)
+        model:SetFacing(-0.2)
+        model:SetPitch(0)
+        model:SetRoll(0)
+
+        local model = CreateBossModel("HSforever", 13, 5, -75, 250079, 0.5) -- 荒野之王
+        model:SetPosition(0, 0, 0)
+        model:SetFacing(-0.2)
+        model:SetPitch(0)
+        model:SetRoll(0)
     end
 end

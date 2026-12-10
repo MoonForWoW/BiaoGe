@@ -114,6 +114,7 @@ BG.Init(function()
 
         local name, link, quality, level, _, itemType, itemSubType, _, itemEquipLoc, Texture,
         _, classID, subclassID, bindType = GetItemInfo(link or itemID)
+        if not (link and quality and level) then return end
         local AuctionFrame
 
         mod = isGen2 and mod or "normal"
@@ -675,6 +676,7 @@ BG.Init(function()
         if BG and BG.HookCreateAuction then
             BG.HookCreateAuction(AuctionFrame)
         end
+        return link
     end
 
     -- 主界面
@@ -740,9 +742,8 @@ BG.Init(function()
                     link = nil
                 end
                 BG.OnItemLoad(link or itemID):ContinueOnItemLoad(function()
-                    aura.CreateAuction(auctionID, itemID, money, duration, player, mod, link, resetThreshold, isGen2)
-                    if aura.IsRaidLeader() then
-                        local _, link = GetItemInfo(link or itemID)
+                    local link = aura.CreateAuction(auctionID, itemID, money, duration, player, mod, link, resetThreshold, isGen2)
+                    if link and aura.IsRaidLeader() then
                         local msg = format(L["{rt1}拍卖开始{rt1} %s 起拍价：%s"], link, money)
                         local tipsText = securecall(GetTipsText, link)
                         if tipsText then

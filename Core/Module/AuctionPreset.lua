@@ -478,7 +478,7 @@ BG.Init(function()
                         -- 删除超出BOSS掉落的物品
                         local itemIDs = {}
                         for itemID in pairs(BiaoGe.auctionPreset[FB].money) do
-                            if type(itemID) == "number" and not cache[itemID] and not FB:find("TOC") then
+                            if type(itemID) == "number" and not isInsert[itemID] and not FB:find("TOC") then
                                 tinsert(itemIDs, itemID)
                             end
                         end
@@ -496,24 +496,14 @@ BG.Init(function()
                                 local hard = allItem[ii].hard
                                 BG.OnItemLoad(itemID):ContinueOnItemLoad(function()
                                     if itemCacheState[FB] ~= state then return end
-                                    local name, link, quality, level, _, _, _, _, EquipLoc, Texture,
-                                    _, typeID, subclassID, bindType = GetItemInfo(itemID)
-                                    local tooltipText = BG.GetTooltipTextLeftAll(itemID)
-                                    cache[itemID] = {
-                                        name = name,
-                                        link = link,
-                                        quality = quality,
-                                        level = level,
-                                        EquipLoc = EquipLoc,
-                                        Texture = Texture,
-                                        typeID = typeID,
-                                        subclassID = subclassID,
-                                        bindType = bindType,
-                                        itemID = itemID,
-                                        bossNum = bossNum, -- table
-                                        hard = hard,       -- table
-                                        tooltipText = tooltipText,
-                                    }
+                                    local entry = BG.ReadItemCacheEntry(itemID)
+                                    if entry then
+                                        entry.itemID = itemID
+                                        entry.bossNum = bossNum
+                                        entry.hard = hard
+                                        entry.tooltipText = BG.GetTooltipTextLeftAll(itemID)
+                                        cache[itemID] = entry
+                                    end
                                     cacheCount = cacheCount + 1
                                 end)
                             else

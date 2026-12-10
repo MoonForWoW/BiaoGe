@@ -191,23 +191,10 @@ do
                     if itemID then
                         BG.OnItemLoad(itemID):ContinueOnItemLoad(function()
                             if not IsCurrentCache(state) then return end
-                            local name, link, quality, level, _, _, _, _, EquipLoc, Texture,
-                            _, typeID, subclassID, bindType, _, setID = GetItemInfo(itemID)
-                            if level > 1 then
-                                local tooltipText = BG.GetTooltipTextLeftAll(itemID)
-                                state.info[itemID] = {
-                                    name = name,
-                                    link = link,
-                                    quality = quality,
-                                    level = level,
-                                    EquipLoc = EquipLoc,
-                                    Texture = Texture,
-                                    typeID = typeID,
-                                    subclassID = subclassID,
-                                    bindType = bindType,
-                                    setID = setID,
-                                    tooltipText = tooltipText,
-                                }
+                            local entry = BG.ReadItemCacheEntry(itemID)
+                            if entry and entry.level > 1 then
+                                entry.tooltipText = BG.GetTooltipTextLeftAll(itemID)
+                                state.info[itemID] = entry
                             end
                             cacheCount = cacheCount + 1
                             if state.status == "ready" and state.timedOut and cacheCount >= allCount then
@@ -585,7 +572,7 @@ do
                     otherItemID1CountText = "x" .. otherItemID1Count
                 end
                 local name, link, quality, level, _, _, _, _, EquipLoc, Texture, _, typeID, subclassID, bindType = GetItemInfo(otherItemID1)
-                otherText = " + " .. AddTexture(Texture) .. link .. otherItemID1CountText
+                otherText = " + " .. AddTexture(Texture) .. (link or tostring(otherItemID1)) .. otherItemID1CountText
             end
 
             local info = GetCurrencyInfoCached(currencyID)
@@ -839,7 +826,7 @@ do
                     otherItemID1CountText = "x" .. otherItemID1Count
                 end
                 local name, link, quality, level, _, _, _, _, EquipLoc, Texture, _, typeID, subclassID, bindType = GetItemInfo(otherItemID1)
-                otherText = " + " .. AddTexture(Texture) .. link .. otherItemID1CountText
+                otherText = " + " .. AddTexture(Texture) .. (link or tostring(otherItemID1)) .. otherItemID1CountText
             end
 
             local currencyInfo = GetCurrencyInfoCached(currencyID)
@@ -1579,17 +1566,17 @@ do
             end
         end
     end
-    function BG.UpdateItemLib_RightHope(itemIDorLink, ShoworHide) -- 更新心愿汇总，ShoworHide：1为添加装备，0为删除装备
-        local FB = BG.FB1
+    function BG.UpdateItemLib_RightHope(itemIDorLink, ShoworHide, FB) -- 更新心愿汇总，ShoworHide：1为添加装备，0为删除装备
+        local itemID = type(itemIDorLink) == "number" and itemIDorLink or GetItemID(itemIDorLink)
+        if not itemID then return end
         local _EquipLoc, Texture = select(4, GetItemInfoInstant(itemIDorLink))
         local EquipLoc = BG.GetEquipLocName(_EquipLoc)
         if not EquipLoc then
-            local itemID = type(itemIDorLink) == 'string' and GetItemID(itemIDorLink) or itemIDorLink
-            local tbl = BG.Loot[FB].ExchangeItems[itemID]
+            local tbl = BG.Loot[FB or BG.FB1].ExchangeItems[itemID]
             if tbl then
-                local lastExItem = tbl[1]
-                if lastExItem then
-                    EquipLoc = BG.GetEquipLocName(select(4, GetItemInfoInstant(lastExItem)))
+                for _, rewardID in ipairs(tbl) do
+                    EquipLoc = BG.GetEquipLocName(select(4, GetItemInfoInstant(rewardID)))
+                    if EquipLoc then break end
                 end
             end
         end
@@ -1598,7 +1585,7 @@ do
         for i = 1, maxhope do
             local hope = mainFrame.Hope[EquipLoc .. i]
             if ShoworHide == 1 then
-                if not CheckIsSame_ItemLib_RightHope(itemIDorLink) then
+                if not CheckIsSame_ItemLib_RightHope(itemID) then
                     if hope:GetText() == "" then
                         hope:SetText(AddTexture(Texture) .. itemIDorLink)
                         hope:SetCursorPosition(0)
@@ -1606,7 +1593,7 @@ do
                     end
                 end
             else
-                if GetItemID(hope:GetText()) == itemIDorLink then
+                if GetItemID(hope:GetText()) == itemID then
                     hope:SetText("")
                 end
             end
@@ -1684,7 +1671,7 @@ do
                     for i = 1, HopeMaxi do
                         local link = BiaoGe.Hope[RealmID][BG.myName][FB]["nandu" .. n]["boss" .. b]["zhuangbei" .. i]
                         if link and GetItemID(link) then
-                            BG.UpdateItemLib_RightHope(link, 1)
+                            BG.UpdateItemLib_RightHope(link, 1, FB)
                         end
                     end
                 end
@@ -2405,6 +2392,7 @@ function BG.ItemLibUI()
                     local itemID = GetItemID(link)
                     if itemID then
                         link = select(2, GetItemInfo(link))
+                        if not link then return end
                         if BG.IsSetBestPriceKeyDown(button == "RightButton") then
                             BG.SetBestPrice(link, self)
                         elseif IsShiftKeyDown() then

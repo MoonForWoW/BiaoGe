@@ -805,6 +805,17 @@ function BG.IsSame(link1, link2)
     return GetID(link1) == GetID(link2)
 end
 
+local GetCacheItemInfo = GetItemInfo or C_Item.GetItemInfo
+function BG.ReadItemCacheEntry(itemID)
+    local name, link, quality, level, _, _, _, _, equipLoc, texture, _, typeID, subclassID, bindType, _, setID = GetCacheItemInfo(itemID)
+    if not (name and link and quality and level and typeID and subclassID) then return end
+    return {
+        name = name, link = link, quality = quality, level = level,
+        EquipLoc = equipLoc, Texture = texture, typeID = typeID, subclassID = subclassID,
+        bindType = bindType, setID = setID,
+    }
+end
+
 function BG.OnItemLoad(item)
     if type(item) == "number" then
         return Item:CreateFromItemID(item)

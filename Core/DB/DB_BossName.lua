@@ -581,7 +581,8 @@ do
     AddDB(FB, boss)
 
     local boss = {
-        { name = L["猎手阿图门"], color = "32CD32" },
+        { name = L["阿图门"], color = "32CD32" },
+        { name = L["黯血王子"], color = "87CEFA" },
         { name = L["莫罗斯"], color = "87CEFA" },
         { name = L["贞节圣女"], color = "FFFF00" },
         { name = L["歌剧院"], color = "9932CC" },
@@ -593,7 +594,7 @@ do
         { name = L["玛克扎尔王子"], color = "FF3300" },
         { name = L["夜之魇"], color = "FF3300" },
         { name = L["莫加尔大王"], color = "CC6600" },
-        { name = L["屠龙者格鲁尔"], color = "CC6600" },
+        { name = L["格鲁尔"], color = "CC6600" },
         { name = L["玛瑟里顿"], color = "32CD32" },
     }
     local FB = "KZtitan"

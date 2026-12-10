@@ -5,8 +5,8 @@
 ## Author: 苍穹之霜
 ## LoadOnDemand: 0
 ## SavedVariables: BiaoGe
-## X-BiaoGe-Addon-ID: BiaoGe
-## Version: 3.1.6
+## X-BiaoGe-Addon-ID: BiaoGeX
+## Version: 3.1.8
 
 Locales\zhCN.lua
 Locales\zhTW.lua

@@ -278,8 +278,8 @@ do
                 { 3, 3, 3, 4, 5, 5, 7, 4, 4, 4, 4, 4, 5, 18, 5, }, 6)
             AddDB("ULDtitan", mainFrameWidth, 980, 3, 16, { 0, 8, 15 }, nil, nil,
                 { 5, 4, 4, 5, 5, 4, 4, 5, 5, 5, 5, 5, 6, 5, 25, 5, }, 6)
-            AddDB("KZtitan", mainFrameWidth, 915, 3, 16, { 0, 8, 15 }, nil, nil,
-                { 4, 4, 4, 4, 5, 4, 4, 4, 4, 5, 4, 4, 6, 6, 20, 5, }, 5)
+            AddDB("KZtitan", mainFrameWidth, 900, 3, 17, { 0, 10, 16 }, nil, nil,
+                { 3, 3, 3, 3, 4, 2, 3, 3, 3, 3, 4, 3, 4, 4, 4, 30, 5, }, 15)
         end
         if BG.IsCTM then
             AddDB("BOT", mainFrameWidth2, 830, 4, 15, { 0, 5, 10, 14 }, { "N", "H" }, nil,
@@ -387,9 +387,9 @@ do
             for _, info in ipairs(BG.FBfromBossPosition.UBRSforever) do
                 info.localName = L["黑石塔上层"]
             end
-            AddDB("BDforever", 3052, "P1", 10, nil, nil, nil, L['深穴'])
-            AddDB("HSforever", 2981, "P1", 20, nil, nil, nil, L['海加尔峰'])
-            AddDB("OLforever", 249, "P1", 40, nil, nil, nil)
+            AddDB("BDforever", 3052, "P1", 10, nil, { "BDforever", "HSforever", "OLforever", }, nil, L['深穴'])
+            AddDB("HSforever", 2981, "P1", 20, nil, { "BDforever", "HSforever", "OLforever", }, nil, L['海加尔峰'])
+            AddDB("OLforever", 249, "P1", 40, nil, { "BDforever", "HSforever", "OLforever", }, nil)
         end
         if BG.IsTBC then
             BG.FB1 = "KZ"
@@ -523,13 +523,13 @@ do
             BG.spFB.ULDtitan = { 270187 }
 
             local FB = "KZtitan"
-            AddDB(FB, 532, "P7", 25, nil, nil, { 1, 11 }, L["P7三本"])
+            AddDB(FB, 532, "P7", 25, nil, nil, { 1, 12 }, L["P7三本"])
             BG.FBIDtable[565] = FB -- 格鲁尔的巢穴
-            BG.bossPositionStartEnd[565] = { 12, 13 }
-            for i = 12, 13 do
+            BG.bossPositionStartEnd[565] = { 13, 14 }
+            for i = 13, 14 do
                 BG.FBfromBossPosition[FB][i] = { name = "GL", localName = GetRealZoneText(565) }
             end
-            AddOneBoss(FB, 544, 14, "ML") -- 玛瑟里顿的巢穴
+            AddOneBoss(FB, 544, 15, "ML") -- 玛瑟里顿的巢穴
         end
         if BG.IsCTM then
             BG.FB1 = "DS"
@@ -1385,7 +1385,65 @@ BG.Init(function()
             Fix("VA", 10)
             BiaoGe.options.SearchHistory['VA' .. 261015] = true
         end
+    elseif BG.IsTitan then
+        local flags = BiaoGe.options.SearchHistory
+        local shiftBosses = not flags['KZtitan' .. 261210]
+        if shiftBosses then
+            Fix("KZtitan", 2)
+            flags['KZtitan' .. 261210] = true
+        end
+        if not flags.KZtitanOverflow261210 then
+            local FB = "KZtitan"
+            local miscBoss = ns.Maxb[FB] - 1
+            -- 插入黯血王子后，各首领原有的行数（新首领没有旧行）。
+            local oldRows = { 4, 0, 4, 4, 4, 5, 4, 4, 4, 4, 5, 4, 4, 6, 6 }
+            local function MoveOverflow(record)
+                local misc = record["boss" .. miscBoss] or {}
+                record["boss" .. miscBoss] = misc
+                local occupied = {}
+                for key, value in pairs(misc) do
+                    local row = type(key) == "string" and key:match("(%d+)$")
+                    if row and value ~= "" and value ~= false then occupied[tonumber(row)] = true end
+                end
+                local dest, capacity = 1, BG.GetMaxi(FB, miscBoss)
+                for _, group in ipairs(record.tradeTbl or {}) do
+                    for _, entry in ipairs(group) do
+                        if shiftBosses and entry.b and entry.b >= 2 then entry.b = entry.b + 1 end
+                    end
+                end
+                for b, oldMax in ipairs(oldRows) do
+                    local boss = record["boss" .. b]
+                    for i = BG.GetMaxi(FB, b) + 1, oldMax do
+                        local item = boss and boss["zhuangbei" .. i]
+                        if item and item ~= "" then
+                            while occupied[dest] do dest = dest + 1 end
+                            if dest > capacity then return end
+                            for key, value in pairs(boss) do
+                                local field, row
+                                if type(key) == "string" then field, row = key:match("^(.-)(%d+)$") end
+                                if tonumber(row) == i then
+                                    misc[field .. dest] = value
+                                    boss[key] = nil
+                                end
+                            end
+                            for _, group in ipairs(record.tradeTbl or {}) do
+                                for _, entry in ipairs(group) do
+                                    if entry.b == b and entry.i == i and entry.link == item then
+                                        entry.b, entry.i = miscBoss, dest
+                                    end
+                                end
+                            end
+                            dest = dest + 1
+                        end
+                    end
+                end
+            end
+            MoveOverflow(BiaoGe[FB])
+            for _, history in pairs(BiaoGe.History[FB]) do MoveOverflow(history) end
+            flags.KZtitanOverflow261210 = true
+        end
     end
+
 
     -- 删除旧表格数据
     do

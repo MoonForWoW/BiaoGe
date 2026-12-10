@@ -27,6 +27,13 @@ BG.Init(function()
             BiaoGe.FilterClassItemDB[RealmID][BG.myName] = {}
         end)
     end
+
+    -- 无限服猎人新增三个天赋方案，重新初始化过滤方案。
+    if BG.IsForever and class == "HUNTER" then
+        BG.Once("FilterClassItemDB" .. UnitGUID('player'), 261210, function()
+            BiaoGe.FilterClassItemDB[RealmID][BG.myName] = {}
+        end)
+    end
     local db = BiaoGe.FilterClassItemDB[RealmID][BG.myName]
 
     BG.FilterClassItemDB = {}
@@ -121,6 +128,7 @@ BG.Init(function()
                 { name = "招架", value = STAT_PARRY, nothave = { jingzhun } },
                 { name = "躲闪", value = STAT_DODGE, nothave = { jingzhun } },
                 { name = "格挡", name2 = ITEM_MOD_BLOCK_RATING_SHORT, value = ITEM_MOD_BLOCK_VALUE_SHORT },
+                { name = "精准", name2 = STAT_EXPERTISE, value = jingzhun },
                 { name = "攻击强度", value = ITEM_MOD_ATTACK_POWER_SHORT },
                 { name = "武器技能", value = COMBAT_RATING_NAME1 },
                 { name = "击中时可能", value = ITEM_SPELL_TRIGGER_ONPROC },
@@ -616,7 +624,7 @@ BG.Init(function()
             },
         },
     }
-    if BG.IsRetail then
+    if BG.IsRetail or BG.IsForever then
         tinsert(BG.FilterClassItemInfo.HUNTER,
             {
                 icon = "Interface/Icons/ability_hunter_beasttaming",
@@ -643,7 +651,7 @@ BG.Init(function()
                 name = L["猎人-生存"],
                 notUseWeapon = BG.verLess3 and {} or { "弓", "弩", "枪" },
                 notUseArmor = BG.verLess3 and {} or { "皮甲", },
-                useShuXing = lr1,
+                useShuXing = BG.IsForever and Insert(CopyTable(dps0), { "力量", "敏捷", "智力", "精神" }) or lr1,
                 MainAttribute = { "敏捷", },
             }
         )
@@ -740,6 +748,15 @@ BG.Init(function()
                 end
             end
         end
+    end
+
+    -- 无限服旧方案按职业预设补上新增的精准过滤。
+    if BG.IsForever then
+        BG.Once("FilterClassItemExpertise" .. UnitGUID("player"), 261210, function()
+            for index, preset in ipairs(BG.FilterClassItemInfo[class]) do
+                db[index].ShuXing["精准"] = tContains(preset.ShuXing, "精准") and 1 or nil
+            end
+        end)
     end
 
     -- 按钮图标
