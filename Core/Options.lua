@@ -1934,7 +1934,7 @@ BG.Init(function()
             bt:SetText(L["查看教程"])
             bt:SetScript("OnClick", function(self)
                 BG.PlaySound(1)
-                BG.ChatEditSetText("https://docs.qq.com/doc/DYXBObWZTeFdFaFFI")
+                BG.ShowCopyText("https://docs.qq.com/doc/DYXBObWZTeFdFaFFI")
             end)
 
             local t = biaoge:CreateFontString()

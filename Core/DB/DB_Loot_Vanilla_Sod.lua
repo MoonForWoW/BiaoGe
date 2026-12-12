@@ -1643,10 +1643,7 @@ function BG.SortLootItem(items)
     print("现在：" .. #sortItems)
     print(text)
     BG.After(0.1, function()
-        ChatFrame1EditBox:Show()
-        ChatFrame1EditBox:SetText(text)
-        ChatFrame1EditBox:HighlightText()
-        ChatFrame1EditBox:SetFocus()
+        BG.ShowCopyText(text)
     end)
 
 

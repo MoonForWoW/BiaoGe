@@ -123,28 +123,24 @@ do
             return tbl.value, tbl.nothave
         end
     end
+    local function MatchesAffix(text, patterns)
+        for _, pattern in ipairs(patterns) do
+            if strfind(text, pattern) then return true end
+        end
+        return false
+    end
     local function FilterShuXing(TooltipText)
         local num = db.chooseID
         if not num then return end
         for name in pairs(db[num].ShuXing) do
             local localTextTbl, nothave = GetDBShuXingInfo(name)
-            if localTextTbl then
-                local yes
-                for _, localText in pairs(localTextTbl) do
-                    if strfind(TooltipText, localText) then
-                        yes = true
-                        break
-                    end
+            if localTextTbl and MatchesAffix(TooltipText, localTextTbl) then
+                if not nothave or not MatchesAffix(TooltipText, nothave) then
+                    return true
                 end
-                if yes then
-                    if nothave then
-                        for _, nothaveLocalText in pairs(nothave) do
-                            if strfind(TooltipText, nothaveLocalText) then
-                                return false
-                            end
-                        end
-                        return true
-                    else
+                -- 例如精准描述中的“招架”只排除本行，其他词缀仍需判断。
+                for line in TooltipText:gmatch("[^\n]+") do
+                    if MatchesAffix(line, localTextTbl) and not MatchesAffix(line, nothave) then
                         return true
                     end
                 end
@@ -2062,9 +2058,10 @@ function BG.GetAuctionPrice(itemID, mod)
         end
     end
     if m and type(m) == "number" then
-        if mod == "notsilver" then
+        if mod == "notsilver" and m >= 10000 then
             m = m - (m % 10000)
-        elseif mod == "notcopper" then
+        elseif mod == "notcopper" or mod == "notsilver" then
+            if m < 100 then return "<" .. GetMoneyString(100, true), m end
             m = m - (m % 100)
         end
         return GetMoneyString(m, true), m
@@ -2834,45 +2831,61 @@ function BG.InsertLink(text, isZhuangbeiList)
     ChatEdit_InsertLink(text)
 end
 
+local function CreateCopyDialog(prompt)
+    return {
+        text = prompt,
+        button1 = OKAY,
+        hasEditBox = 1,
+        maxLetters = 0,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        OnShow = function(self, text)
+            local edit = self.EditBox or self.editBox
+            self.BGPreviousFocusLost = edit:GetScript("OnEditFocusLost")
+            edit:SetScript("OnEditFocusLost", function() self:Hide() end)
+            edit:SetText(text)
+            edit:SetFocus()
+            edit:HighlightText()
+        end,
+        OnHide = function(self)
+            local edit = self.EditBox or self.editBox
+            edit:SetScript("OnEditFocusLost", self.BGPreviousFocusLost)
+            self.BGPreviousFocusLost = nil
+        end,
+        EditBoxOnTextChanged = function(edit)
+            if edit:GetText() == "" and edit:HasFocus() then
+                edit:GetParent():Hide()
+            end
+        end,
+        EditBoxOnEscapePressed = function(edit)
+            edit:GetParent():Hide()
+        end,
+    }
+end
+
+StaticPopupDialogs["BiaoGe_Copy_Text"] = CreateCopyDialog(L["按下 Ctrl+X 复制文本"])
+StaticPopupDialogs["BiaoGe_Copy_Money"] = CreateCopyDialog(L["按下 Ctrl+X 复制金额"])
+
+local copyTextMeasure = UIParent:CreateFontString(nil, "ARTWORK", "ChatFontNormal")
+copyTextMeasure:Hide()
+
+function BG.ShowCopyText(text, dialogName)
+    if text == nil or text == "" then return end
+    text = tostring(text)
+    dialogName = dialogName or "BiaoGe_Copy_Text"
+    copyTextMeasure:SetText(text)
+    local textWidth = math.ceil(copyTextMeasure:GetStringWidth()) + 50
+    local dialog = StaticPopupDialogs[dialogName]
+    -- 怀旧服会把超过 260 的部分反复加到旧弹窗宽度上，长文本改用原生宽版布局。
+    dialog.wide = textWidth > 260
+    dialog.editBoxWidth = math.max(200, math.min(textWidth, 500))
+    return StaticPopup_Show(dialogName, nil, nil, text)
+end
+
 function BG.EditCopyLink(link)
-    if not StaticPopupDialogs["BiaoGe_Copy_Link"] then
-        StaticPopupDialogs["BiaoGe_Copy_Link"] = {
-            text = L["按下 Ctrl+X 复制文本"],
-            button1 = OKAY,
-            hasEditBox = 1,
-            editBoxWidth = 200,
-            timeout = 0,
-            whileDead = true,
-            hideOnEscape = true,
-            OnShow = function(self, text)
-                local edit = self.EditBox or self.editBox
-                edit:SetScript("OnEditFocusLost", function()
-                    self:Hide()
-                end)
-                edit:SetFocus()
-                edit:SetText(format('"%s"', text))
-                edit:HighlightText()
-            end,
-            OnHide = function(self)
-                ChatEdit_FocusActiveWindow()
-                local edit = self.EditBox or self.editBox
-                edit:SetText("")
-            end,
-            EditBoxOnTextChanged = function(self)
-                if self:GetText() == "" then
-                    self:GetParent():Hide()
-                end
-            end,
-            EditBoxOnEscapePressed = function(self)
-                self:GetParent():Hide()
-            end,
-        }
-    end
     if link then
-        local text = link:match("%[(.-)%]") or link
-        if text then
-            StaticPopup_Show("BiaoGe_Copy_Link", nil, nil, text)
-        end
+        BG.ShowCopyText(format('"%s"', link:match("%[(.-)%]") or link))
     end
 end
 
@@ -3165,12 +3178,6 @@ function BG.CreateExportFrame(title, text)
     BG.After(0, function()
         BG.SetScrollBottom(BG.exportFrame.scroll, BG.exportFrame.edit)
     end)
-end
-
-function BG.ChatEditSetText(text)
-    ChatEdit_ActivateChat(ChatEdit_ChooseBoxForSend())
-    ChatEdit_ChooseBoxForSend():SetText(text)
-    ChatEdit_ChooseBoxForSend():HighlightText()
 end
 
 function BG.GetFBHeightOffset(FB)

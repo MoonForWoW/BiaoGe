@@ -713,14 +713,19 @@ BG.Init(function()
         end
 
         local FB = BG.FB2
+        local outsideRaid
         if BG.DeBug then
             FB = BG.FB1
-        else
-            if not FB then return end
-            if FB == 'UBRSforever' and not IsInRaid(1) then return end
+        elseif BG.IsForever and not IsInInstance() then
+            if not IsInRaid(1) then return end
+            outsideRaid = true
+            FB = BG.FB1 -- 副本外分解所得记入当前表格
+        elseif FB == 'UBRSforever' and not IsInRaid(1) then
+            return
         end
+        if not FB then return end
 
-        do -- MOP幸运币ROLL到装备时自动删除心愿和关注
+        if not outsideRaid then -- MOP幸运币ROLL到装备时自动删除心愿和关注
             local link = msg:match(LOOT_ITEM_BONUS_ROLL_SELF)
             if not link then
                 link = msg:match(LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE)
@@ -760,6 +765,8 @@ BG.Init(function()
         if buy and not lootplayer then return end   -- 你刚购买了物品
         if quest and not lootplayer then return end -- 是否获得了任务物品
         if not link then return end
+        local itemID = GetItemID(link)
+        if outsideRaid and itemID ~= 274030 then return end
         if lootplayer and BG.IsForever then
             lootplayer = lootplayer:gsub("%-", " ")
         end
@@ -771,7 +778,6 @@ BG.Init(function()
 
         local name, _, quality, level, _, _, _, stackCount, _, Texture, _, typeID, subclassID, bindType = GetItemInfo(link)
         if bindType == 4 then return end             -- 属于任务物品的不记录
-        local itemID = GetItemID(link)
         if BG.Loot.blacklist[itemID] then return end -- 过滤黑名单物品
         if stackCount == 1 and BG.Loot.stackItems[itemID] then
             stackCount = 10

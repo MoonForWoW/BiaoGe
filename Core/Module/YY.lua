@@ -729,10 +729,7 @@ BG.Init(function()
         hooksecurefunc("SetItemRef", function(link)
             local _, linkType, action, yy = strsplit(":", link)
             if linkType == "BiaoGeYY" and action == "YY" and yy then
-                local editBox = ChatEdit_ChooseBoxForSend()
-                ChatEdit_ActivateChat(editBox)
-                editBox:SetText(yy)
-                editBox:HighlightText()
+                BG.ShowCopyText(yy)
             end
         end)
 
@@ -1444,7 +1441,7 @@ BG.Init(function()
                     if BG.EndPJ.new.edit:GetText() ~= "" then
                         liyou = L["（"] .. BG.EndPJ.new.edit:GetText() .. L["）"]
                     end
-                    SendSystemMessage(BG.BG .. format(L["|cff%s感谢你的评价：YY%s，>>%s<<%s。|r"],
+                    BG.SendSystemMessage(format(L["|cff%s感谢你的评价：YY%s，>>%s<<%s。|r"],
                         Y.PingjiaColor(a.pingjia), a.yy, Y.Pingjia(a.pingjia), liyou))
 
                     BG.PlaySound(1)

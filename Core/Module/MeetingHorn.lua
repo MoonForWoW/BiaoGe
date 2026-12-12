@@ -919,9 +919,7 @@ BG.Init2(function()
                     {
                         text = L["复制活动说明"],
                         func = function()
-                            ChatEdit_ActivateChat(ChatEdit_ChooseBoxForSend())
-                            ChatEdit_ChooseBoxForSend():SetText(activity:GetComment() or "")
-                            ChatEdit_ChooseBoxForSend():HighlightText()
+                            BG.ShowCopyText(activity:GetComment() or "")
                         end,
                     })
             end

@@ -156,8 +156,10 @@ local function UpdateRowState(row)
     local actionDisabled = action and not not Value(action.disabled) or false
     row.disabledState, row.actionDisabledState = disabled, actionDisabled
     row.Highlight:SetAlpha((disabled or item.isTitle or item.separator) and 0 or .25)
+    local gray = Value(item.textGray)
     if item.isTitle then row.text:SetTextColor(1, .82, 0)
     elseif disabled then row.text:SetTextColor(.45, .45, .45)
+    elseif gray then row.text:SetTextColor(gray, gray, gray)
     else row.text:SetTextColor(.92, .95, 1) end
     row.checkBackground:SetAlpha(disabled and .45 or 1)
     row.check:SetAlpha(disabled and .45 or 1)
@@ -292,14 +294,26 @@ local function NewRow(panel)
     end)
     row:SetScript("OnClick", function(self, mouseButton)
         local item = self.item
-        if not self:IsEnabled() or IsItemDisabled(item) or item.isTitle or item.separator or item.menuList then return end
+        if not self:IsEnabled() or IsItemDisabled(item) or item.isTitle or item.separator then return end
+        if item.menuList and not item.func then return end
         local currentOwner = owner
         local clickSound = item.func and not item.noClickSound
         -- Close before the callback so a callback can safely open another menu.
         if not item.keepShownOnClick then Menu:Close() end
         if item.func then item.func(self, item.arg1, item.arg2, mouseButton) end
         if item.keepShownOnClick and Menu:IsOpen(currentOwner) then
-            UpdateCheck(self)
+            for i = 1, panel.numButtons do UpdateCheck(panel.rows[i]) end
+            if item.menuList then
+                UpdateRowState(self)
+                local submenu = panels[panel.level + 1]
+                if submenu and submenu:IsShown() then
+                    for i = 1, submenu.numButtons do UpdateCheck(submenu.rows[i]) end
+                end
+            end
+            if panel.level > 1 then
+                local _, parentRow = panel:GetPoint()
+                if parentRow and parentRow.item and parentRow.item.textGray then UpdateRowState(parentRow) end
+            end
         end
         if clickSound then PlayMenuSound(SOUNDKIT.U_CHAT_SCROLL_BUTTON) end
     end)

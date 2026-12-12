@@ -1946,39 +1946,7 @@ BG.Init(function()
             return tonumber(BG.tradeQianKuanListFrame.Text2.text:GetText()) or 0
         end
         function BG.TradeCopyMoney(money, name, isExpenses, isMan)
-            if not StaticPopupDialogs["BiaoGe_Copy_Money"] then
-                StaticPopupDialogs["BiaoGe_Copy_Money"] = {
-                    text = L["按下 Ctrl+X 复制金额"],
-                    button1 = OKAY,
-                    hasEditBox = 1,
-                    timeout = 0,
-                    whileDead = true,
-                    hideOnEscape = true,
-                    OnShow = function(self, money)
-                        local edit = self.EditBox or self.editBox
-                        edit:SetScript("OnEditFocusLost", function()
-                            self:Hide()
-                        end)
-                        edit:SetText(money)
-                        edit:HighlightText()
-                        edit:SetFocus()
-                    end,
-                    OnHide = function(self)
-                        ChatEdit_FocusActiveWindow()
-                        local edit = self.EditBox or self.editBox
-                        edit:SetText("")
-                    end,
-                    EditBoxOnTextChanged = function(self)
-                        if self:GetText() == "" then
-                            self:GetParent():Hide()
-                        end
-                    end,
-                    EditBoxOnEscapePressed = function(self)
-                        self:GetParent():Hide()
-                    end,
-                }
-            end
-            StaticPopup_Show("BiaoGe_Copy_Money", nil, nil, money)
+            BG.ShowCopyText(money, "BiaoGe_Copy_Money")
             if name then
                 lastClick = nil
                 if isExpenses and not isMan then

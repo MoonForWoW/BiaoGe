@@ -2,6 +2,7 @@ if BG.IsBlackListPlayer then return end
 local AddonName, ns = ...
 
 local GetItemInfo = GetItemInfo or C_Item.GetItemInfo
+local GetItemCount = GetItemCount or C_Item.GetItemCount
 local GetItemInfoInstant = GetItemInfoInstant or C_Item.GetItemInfoInstant
 local GetItemQualityColor = GetItemQualityColor or C_Item.GetItemQualityColor
 
@@ -37,14 +38,17 @@ local dbByItemID = {}
 local info = {}
 local itemCacheState = {}
 local itemCacheID = 0
+local ITEM_SCAN_BUDGET_MS = 5
+local loadingText
 local isYesItemCache = {}
 local priceCache = {}
 local currencyCache = {}
+local costItemCounts = {}
 local exchangeIndex = {}
 local exchangeIndexFB
 local titleTbl
 local maxhope
-local CreateAllItemInfoCache, CheckItemInfo, Sort
+local CreateAllItemInfoCache, LoadItemSlot, CheckItemInfo, Sort
 
 -- 给获取途径排序
 local typeIDtbl = {
@@ -124,6 +128,47 @@ local function GetCurrencyInfoCached(currencyID)
     end
     return currencyCache[currencyID]
 end
+local function SourceKey(category, id)
+    return category .. "/" .. tostring(id)
+end
+
+local function GetRankLabel(key)
+    local faction, level = strsplit(":", key)
+    local rank = tonumber(level)
+    local title = _G["PVP_RANK_" .. (rank + 4) .. "_" .. (faction == "Alliance" and "1" or "0")]
+    return "R" .. rank .. (title and " " .. title or ""), rank
+end
+
+local professionIcons = {
+    ["锻造"] = 136241, ["制皮"] = 133611, ["裁缝"] = 136249, ["工程"] = 136243,
+    ["附魔"] = 136244, ["珠宝加工"] = 134071, ["珠宝"] = 134071, ["铭文"] = 237171,
+    ["考古"] = 441139, ["炼金"] = 136240,
+}
+
+local function GetFactionLabel(id)
+    if C_Reputation and C_Reputation.GetFactionDataByID then
+        local data = C_Reputation.GetFactionDataByID(tonumber(id))
+        if data then return data.name end
+    elseif GetFactionInfoByID then
+        return GetFactionInfoByID(tonumber(id))
+    end
+end
+
+local function QuestGroup(quest)
+    return quest.FBname or ""
+end
+
+local function FormatOtherItemCost(cost)
+    local itemID = cost.otherItemID1
+    if not itemID then return "" end
+    if costItemCounts[itemID] == nil then
+        costItemCounts[itemID] = GetItemCount(itemID, true)
+    end
+    local required = cost.otherItemID1Count or 1
+    local color = costItemCounts[itemID] >= required and "|cff00FF00" or "|cffFF0000"
+    local name, link, _, _, _, _, _, _, _, texture = GetItemInfo(itemID)
+    return " + " .. AddTexture(texture) .. (link or name or tostring(itemID)) .. color .. "x" .. required .. RR
+end
 local function CreateLoadingText()
     local f = CreateFrame("Frame", nil, mainFrame.bg, "BackdropTemplate")
     f:SetSize(1, 1)
@@ -136,7 +181,7 @@ local function CreateLoadingText()
     return f
 end
 
--- 第一步：先历遍所有来源的装备和兑换物，缓存装备的数据、鼠标提示工具文本
+-- 第一步：收集各来源的物品，分帧读取基础信息
 do
     local function IsCurrentCache(state)
         local current = itemCacheState[state.FB]
@@ -156,67 +201,111 @@ do
         if state.isInsert[itemID] then return end
         state.isInsert[itemID] = true
         tinsert(state.allItem, itemID)
-        BG.Tooltip_SetItemByID(itemID)
     end
-    local function SaveItemInfo(state)
-        local startI = 1
-        local oneTime = 20
-        local allCount = #state.allItem
-        local cacheCount = 0
-        local isDoing = true
-        BG.OnUpdateTime(function(self, elapsed)
-            if not IsCurrentCache(state) then
-                self:SetScript("OnUpdate", nil)
-                self:Hide()
-                return
+    local function BuildSlotIndex(state)
+        local slotKey = {}
+        for _, group in ipairs(BG.invtypetable) do
+            for _, equipLoc in ipairs(group.key) do
+                slotKey[equipLoc] = group.key[1]
             end
-            self.timeElapsed = self.timeElapsed + elapsed
-            if cacheCount >= allCount or self.timeElapsed >= 2 then
-                self:SetScript("OnUpdate", nil)
-                self:Hide()
-                state.status = "ready"
-                if state.loadingText then
-                    state.loadingText:Hide()
-                    state.loadingText = nil
+            state.slots[group.key[1]] = { items = {}, index = 1, pending = 0 }
+        end
+        local index = 1
+        BG.OnUpdateTime(function(self)
+            local deadline = debugprofilestop() + ITEM_SCAN_BUDGET_MS
+            while index <= #state.allItem do
+                local itemID = state.allItem[index]
+                local equipLoc = select(4, GetItemInfoInstant(itemID))
+                local slot = state.slots[slotKey[equipLoc]]
+                if slot then tinsert(slot.items, itemID) end
+                index = index + 1
+                if debugprofilestop() >= deadline then return end
+            end
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+            state.allItem = nil
+            state.isInsert = nil
+            state.indexReady = true
+            RequestUpdateForState(state)
+        end)
+    end
+
+    local function IsSelectedSlot(state, slot)
+        return itemCacheState[BG.FB1] == state and
+            state.slots[BiaoGe.ItemLib.ItemLibInvType[1]] == slot
+    end
+
+    local function RequestSlotItem(state, slot, itemID)
+        if state.info[itemID] then return end
+        local waiting = state.pending[itemID]
+        if waiting and waiting[slot] then return end
+        slot.pending = slot.pending + 1
+        if waiting then
+            waiting[slot] = true
+            return
+        end
+        waiting = { [slot] = true }
+        state.pending[itemID] = waiting
+        BG.OnItemLoad(itemID):ContinueOnItemLoad(function()
+            state.pending[itemID] = nil
+            local entry = BG.ReadItemCacheEntry(itemID)
+            if entry then state.info[itemID] = entry end
+            for owner in pairs(waiting) do
+                owner.pending = owner.pending - 1
+                if state.info[itemID] and owner.ready and IsSelectedSlot(state, owner) and not owner.refreshPending then
+                    owner.refreshPending = true
+                    BG.After(0.2, function()
+                        owner.refreshPending = nil
+                        if IsSelectedSlot(state, owner) then RequestUpdateForState(state) end
+                    end)
                 end
-                state.timedOut = cacheCount < allCount or nil
-                if state.needUpdate then
-                    state.needUpdate = nil
-                    RequestUpdateForState(state)
-                end
-                return
-            elseif isDoing then
-                for ii = startI, startI + oneTime - 1 do
-                    local itemID = state.allItem[ii]
-                    if itemID then
-                        BG.OnItemLoad(itemID):ContinueOnItemLoad(function()
-                            if not IsCurrentCache(state) then return end
-                            local entry = BG.ReadItemCacheEntry(itemID)
-                            if entry and entry.level > 1 then
-                                entry.tooltipText = BG.GetTooltipTextLeftAll(itemID)
-                                state.info[itemID] = entry
-                            end
-                            cacheCount = cacheCount + 1
-                            if state.status == "ready" and state.timedOut and cacheCount >= allCount then
-                                state.timedOut = nil
-                                RequestUpdateForState(state)
-                            end
-                        end)
-                    else
-                        isDoing = false
-                        break
-                    end
-                end
-                startI = startI + oneTime
             end
         end)
     end
+
+    local slotLoader = CreateFrame("Frame")
+    function LoadItemSlot(state, slot)
+        if slotLoader.slot == slot then return end
+        slotLoader.slot = slot
+        slotLoader.timeElapsed = 0
+        slotLoader:Show()
+        slotLoader:SetScript("OnUpdate", function(self, elapsed)
+            if mainFrame:IsVisible() and IsSelectedSlot(state, slot) then
+                local deadline = debugprofilestop() + ITEM_SCAN_BUDGET_MS
+                local last = math.min(slot.index + 19, #slot.items)
+                while slot.index <= last do
+                    local itemID = slot.items[slot.index]
+                    slot.index = slot.index + 1
+                    RequestSlotItem(state, slot, itemID)
+                    local token = GetkExchangeItemInfo(itemID)
+                    if token then RequestSlotItem(state, slot, token) end
+                    if debugprofilestop() >= deadline then break end
+                end
+                if slot.index <= #slot.items then return end
+                self.timeElapsed = self.timeElapsed + elapsed
+                if slot.pending > 0 and self.timeElapsed < 2 then return end
+                slot.ready = true
+                slot.items = nil
+            end
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+            self.slot = nil
+            if slot.ready then
+                RequestUpdateForState(state)
+            elseif IsSelectedSlot(state, slot) then
+                BG.itemLibNeedUpdate = true
+            end
+        end)
+    end
+
     function CreateAllItemInfoCache(FB)
         itemCacheID = itemCacheID + 1
         local state = {
             FB = FB,
             cacheID = itemCacheID,
-            status = "loading",
+            slots = {},
+            pending = {},
+            initializedSlots = {},
             info = {},
             allItem = {},
             isInsert = {},
@@ -348,7 +437,7 @@ do
         end
         BG.After(delay, function()
             if not IsCurrentCache(state) then return end
-            SaveItemInfo(state)
+            BuildSlotIndex(state)
         end)
         return state
     end
@@ -372,7 +461,9 @@ do
             return isYesItemCache[itemID]
         end
         local FB = BG.FB1
-        if not (info[FB] and info[FB][itemID]) then
+        local entry = info[FB] and info[FB][itemID]
+        if not entry or entry.level <= 1 then return false end
+        if BiaoGe.ItemLib.onlyBindOnEquip and entry.bindType ~= 2 then
             isYesItemCache[itemID] = false
             return false
         end
@@ -403,12 +494,18 @@ do
             end
         end
 
-        local subclassID = info[FB][itemID].subclassID
-        local tooltipText = info[FB][itemID].tooltipText
-        isYesItemCache[itemID] = not BG.FilterAll(info[FB][itemID].link or itemID, typeID, EquipLoc, subclassID, tooltipText)
+        if not BiaoGe.FilterClassItemDB[RealmID][BG.myName].chooseID then
+            isYesItemCache[itemID] = true
+            return true
+        end
+
+        if not entry.tooltipText then
+            entry.tooltipText = BG.GetTooltipTextLeftAll(entry.link)
+        end
+        isYesItemCache[itemID] = not BG.FilterAll(entry.link, typeID, EquipLoc, entry.subclassID, entry.tooltipText)
         return isYesItemCache[itemID]
     end
-    local function InsertItemInfo(FB, itemID, _type, hard, ii, other)
+    local function AddMatchingItem(FB, itemID, _type, hard, ii, other)
         if not IsYesItem(itemID) then return end
         local link = info[FB][itemID].link
         local quality = info[FB][itemID].quality
@@ -529,7 +626,7 @@ do
             local exItemID, exItemLink = GetkExchangeItemInfo(itemID)
             if exItemLink then
                 local tex = select(5, GetItemInfoInstant(exItemID))
-                exText = " " .. AddTexture(tex) .. exItemLink
+                exText = " " .. AddTexture(tex) .. exItemLink .. AddPrice(exItemID)
             end
 
             -- 是否职业任务
@@ -563,17 +660,7 @@ do
             if phase then
                 phaseText = " |cff808080<" .. phase .. ">|r"
             end
-            local otherItemID1 = v.otherItemID1
-            local otherItemID1Count = v.otherItemID1Count
-            local otherText = ""
-            if otherItemID1 then
-                local otherItemID1CountText = ""
-                if otherItemID1Count and otherItemID1Count ~= 1 then
-                    otherItemID1CountText = "x" .. otherItemID1Count
-                end
-                local name, link, quality, level, _, _, _, _, EquipLoc, Texture, _, typeID, subclassID, bindType = GetItemInfo(otherItemID1)
-                otherText = " + " .. AddTexture(Texture) .. (link or tostring(otherItemID1)) .. otherItemID1CountText
-            end
+            local otherText = FormatOtherItemCost(v)
 
             local info = GetCurrencyInfoCached(currencyID)
             local name = info.name
@@ -614,9 +701,8 @@ do
             if standingID then
                 standing = "-" .. tbl[tonumber(standingID)]
             end
-            local factionName = GetFactionInfoByID(faction) or ""
-
-            local name = REPUTATION .. ": " .. factionName .. standing
+            local factionName = GetFactionLabel(faction)
+            local name = REPUTATION .. ": " .. (factionName or faction) .. standing
             local get = BG.STC_g2(name) .. AddPrice(itemID)
 
             InsertDB({
@@ -632,26 +718,7 @@ do
                 type2 = faction,
             })
         elseif _type == "profession" then -- 专业制造
-            local icon = ""
-            if other == "锻造" then
-                icon = AddTexture(136241, nil, ":100:100:8:92:8:92")
-            elseif other == "制皮" then
-                icon = AddTexture(133611, nil, ":100:100:8:92:8:92")
-            elseif other == "裁缝" then
-                icon = AddTexture(136249, nil, ":100:100:8:92:8:92")
-            elseif other == "工程" then
-                icon = AddTexture(136243, nil, ":100:100:8:92:8:92")
-            elseif other == "附魔" then
-                icon = AddTexture(136244, nil, ":100:100:8:92:8:92")
-            elseif other == "珠宝加工" or other == "珠宝" then
-                icon = AddTexture(134071, nil, ":100:100:8:92:8:92")
-            elseif other == "铭文" then
-                icon = AddTexture(237171, nil, ":100:100:8:92:8:92")
-            elseif other == "考古" then
-                icon = AddTexture(441139, nil, ":100:100:8:92:8:92")
-            elseif other == "炼金" then
-                icon = AddTexture(136240, nil, ":100:100:8:92:8:92")
-            end
+            local icon = AddTexture(professionIcons[other], nil, ":100:100:8:92:8:92")
             local name = icon .. TRADE_SKILLS .. ": " .. L[other]
             local get = BG.STC_y2(name) .. AddPrice(itemID)
             InsertDB({
@@ -668,6 +735,9 @@ do
             })
         elseif _type == "fb5" then -- 5人本
             local FB_5, BossName = strsplit("#", other)
+            if BossName:sub(-#QUESTS_LABEL) == QUESTS_LABEL then
+                BossName = BossName:sub(1, -#QUESTS_LABEL - 1) .. BG.STC_y1(QUESTS_LABEL)
+            end
 
             -- 兑换物
             local exText = ""
@@ -737,40 +807,9 @@ do
                 type = GetTypeID(_type),
             })
         elseif _type == "pvp" then -- PVP
-            local faction, levelID = strsplit(":", other)
-            local tx
-            if faction == "Alliance" then
-                tx = "1"
-            elseif faction == "Horde" then
-                tx = "0"
-            end
-            local tbl = {
-                _G["PVP_RANK_5_" .. tx],
-                _G["PVP_RANK_6_" .. tx],
-                _G["PVP_RANK_7_" .. tx],
-                _G["PVP_RANK_8_" .. tx],
-                _G["PVP_RANK_9_" .. tx],
-                _G["PVP_RANK_10_" .. tx],
-                _G["PVP_RANK_11_" .. tx],
-                _G["PVP_RANK_12_" .. tx],
-                _G["PVP_RANK_13_" .. tx],
-                _G["PVP_RANK_14_" .. tx],
-                _G["PVP_RANK_15_" .. tx],
-                _G["PVP_RANK_16_" .. tx],
-                _G["PVP_RANK_17_" .. tx],
-                _G["PVP_RANK_18_" .. tx],
-            }
-
-            local standing = tbl[tonumber(levelID)]
-            local newID
-            if tonumber(levelID) < 10 then
-                newID = "0" .. levelID
-            else
-                newID = levelID
-            end
-            local icon = AddTexture("interface/pvprankbadges/pvprank" .. newID) or ""
-
-            local name = "PVP: " .. standing .. icon
+            local label, rank = GetRankLabel(other)
+            local icon = AddTexture(format("interface/pvprankbadges/pvprank%02d", rank))
+            local name = L["军衔"] .. ": " .. label .. icon
             local get = "|cff" .. "EE82EE" .. name .. RR .. AddPrice(itemID)
 
             InsertDB({
@@ -817,17 +856,7 @@ do
             if phase then
                 phaseText = " |cff808080<" .. phase .. ">|r"
             end
-            local otherItemID1 = v.otherItemID1
-            local otherItemID1Count = v.otherItemID1Count
-            local otherText = ""
-            if otherItemID1 then
-                local otherItemID1CountText = ""
-                if otherItemID1Count and otherItemID1Count ~= 1 then
-                    otherItemID1CountText = "x" .. otherItemID1Count
-                end
-                local name, link, quality, level, _, _, _, _, EquipLoc, Texture, _, typeID, subclassID, bindType = GetItemInfo(otherItemID1)
-                otherText = " + " .. AddTexture(Texture) .. (link or tostring(otherItemID1)) .. otherItemID1CountText
-            end
+            local otherText = FormatOtherItemCost(v)
 
             local currencyInfo = GetCurrencyInfoCached(currencyID)
             local name = currencyInfo.name
@@ -886,31 +915,38 @@ do
         end
     end
     function CheckItemInfo()
+        -- 提示文本扫描和来源整理共用每帧预算，单件物品处理完再让出。
+        local deadline = debugprofilestop() + ITEM_SCAN_BUDGET_MS
+        local function InsertItemInfo(FB, itemID, source, hard, ii, other)
+            AddMatchingItem(FB, itemID, source, hard, ii, other)
+            if debugprofilestop() >= deadline then
+                coroutine.yield()
+                deadline = debugprofilestop() + ITEM_SCAN_BUDGET_MS
+            end
+        end
         db = {}
         dbByItemID = {}
         isYesItemCache = {}
         priceCache = {}
         currencyCache = {}
+        wipe(costItemCounts)
+        local hidden = BiaoGe.ItemLib.fitlerGet
         local FB = BG.FB1
         local hard, ii, k, otherID
         for _, FB in pairs(BG.phaseFBtable[FB]) do
             -- 团本
             for _, hard in ipairs(BG.difficultyTable[FB]) do
-                local trueRaidDifficulty = true
-                if BG.onlyOneHard then
-                    if BiaoGe.ItemLib.fitlerGet.raid then
+                local trueRaidDifficulty = not hidden[SourceKey("raid", FB)]
+                if not BG.onlyOneHard then
+                    if hidden.raidmyth and strfind(hard, "M") then
                         trueRaidDifficulty = false
-                    end
-                else
-                    if BiaoGe.ItemLib.fitlerGet.raidmyth and strfind(hard, "M") then
+                    elseif hidden.raidhero and strfind(hard, "H") then
                         trueRaidDifficulty = false
-                    elseif BiaoGe.ItemLib.fitlerGet.raidhero and strfind(hard, "H") then
+                    elseif hidden.raidnormal and strfind(hard, "N") then
                         trueRaidDifficulty = false
-                    elseif BiaoGe.ItemLib.fitlerGet.raidnormal and strfind(hard, "N") then
+                    elseif hidden.raid25 and strfind(hard, "25") then
                         trueRaidDifficulty = false
-                    elseif BiaoGe.ItemLib.fitlerGet.raid25 and strfind(hard, "25") then
-                        trueRaidDifficulty = false
-                    elseif BiaoGe.ItemLib.fitlerGet.raid10 and strfind(hard, "10") then
+                    elseif hidden.raid10 and strfind(hard, "10") then
                         trueRaidDifficulty = false
                     end
                 end
@@ -945,8 +981,8 @@ do
                 end
             end
             -- 5人本
-            if not BiaoGe.ItemLib.fitlerGet.fb5 then
-                for FB_5 in pairs(BG.Loot[FB].Team) do
+            for FB_5 in pairs(BG.Loot[FB].Team) do
+                if not hidden[SourceKey("fb5", FB_5)] then
                     for BossName, _ in pairs(BG.Loot[FB].Team[FB_5]) do
                         for _, itemID in pairs(BG.Loot[FB].Team[FB_5][BossName]) do
                             InsertItemInfo(FB, itemID, "fb5", hard, ii, FB_5 .. "#" .. BossName)
@@ -954,78 +990,80 @@ do
                     end
                 end
             end
-            -- 野外任务
-            for k, v in pairs(BG.Loot[FB].Quest) do
-                for i, itemID in ipairs(BG.Loot[FB].Quest[k].itemID) do
-                    InsertItemInfo(FB, itemID, "quest", hard, ii, v)
+            -- 任务奖励
+            for _, quest in pairs(BG.Loot[FB].Quest) do
+                if not hidden[SourceKey("quest", QuestGroup(quest))] then
+                    for _, itemID in ipairs(quest.itemID) do
+                        InsertItemInfo(FB, itemID, "quest", hard, ii, quest)
+                    end
                 end
             end
             -- 牌子装备
-            if not BiaoGe.ItemLib.fitlerGet.currency then
-                for itemID, v in pairs(BG.Loot[FB].Currency) do
+            for itemID, v in pairs(BG.Loot[FB].Currency) do
+                if not hidden[SourceKey("currency", v.currencyID)] then
                     InsertItemInfo(FB, itemID, "currency", hard, ii, v)
                 end
             end
             -- 赛季服货币/牌子
-            if not BiaoGe.ItemLib.fitlerGet.currency then
-                for i, v in pairs(BG.Loot[FB].Sod_Currency) do
-                    for itemID, currency in pairs(BG.Loot[FB].Sod_Currency[i]) do
+            for i, v in pairs(BG.Loot[FB].Sod_Currency) do
+                for itemID, currency in pairs(BG.Loot[FB].Sod_Currency[i]) do
+                    if not hidden[SourceKey("currency", strsplit("-", currency))] then
                         InsertItemInfo(FB, itemID, "sod_currency", hard, ii, currency)
                     end
                 end
             end
             -- 声望装备
-            if not BiaoGe.ItemLib.fitlerGet.faction then
-                for k, v in pairs(BG.Loot[FB].Faction) do
+            for k, v in pairs(BG.Loot[FB].Faction) do
+                if not hidden[SourceKey("faction", strsplit(":", k))] then
                     for i, itemID in ipairs(BG.Loot[FB].Faction[k]) do
                         InsertItemInfo(FB, itemID, "faction", hard, ii, k)
                     end
                 end
             end
             -- 专业制造
-            if not BiaoGe.ItemLib.fitlerGet.profession then
-                for k, v in pairs(BG.Loot[FB].Profession) do
+            for k, v in pairs(BG.Loot[FB].Profession) do
+                if not hidden[SourceKey("profession", k)] then
                     for i, itemID in ipairs(BG.Loot[FB].Profession[k]) do
                         InsertItemInfo(FB, itemID, "profession", hard, ii, k)
                     end
                 end
             end
             -- 世界掉落
-            if not BiaoGe.ItemLib.fitlerGet.world then
+            if not hidden.world then
                 for i, itemID in ipairs(BG.Loot[FB].World) do
                     InsertItemInfo(FB, itemID, "world", hard, ii, k)
                 end
             end
             -- 世界BOSS
-            if not BiaoGe.ItemLib.fitlerGet.worldboss then
-                for k, v in pairs(BG.Loot[FB].WorldBoss) do
+            for k, v in pairs(BG.Loot[FB].WorldBoss) do
+                if not hidden[SourceKey("worldboss", k)] then
                     for i, itemID in ipairs(BG.Loot[FB].WorldBoss[k]) do
                         InsertItemInfo(FB, itemID, "worldboss", hard, ii, k)
                     end
                 end
             end
             -- PVP
-            if not BiaoGe.ItemLib.fitlerGet.pvp then
-                for k, v in pairs(BG.Loot[FB].PVP) do
+            for k, v in pairs(BG.Loot[FB].PVP) do
+                if not hidden[SourceKey("pvp", k)] then
                     for i, itemID in ipairs(BG.Loot[FB].PVP[k]) do
                         InsertItemInfo(FB, itemID, "pvp", hard, ii, k)
                     end
                 end
             end
             -- PVP货币
-            if not BiaoGe.ItemLib.fitlerGet.pvp then
-                for itemID, v in pairs(BG.Loot[FB].PVP_currency) do
+            for itemID, v in pairs(BG.Loot[FB].PVP_currency) do
+                if not hidden[SourceKey("currency", v.currencyID)] then
                     InsertItemInfo(FB, itemID, "pvp_currency", hard, ii, v)
                 end
             end
             -- 商店
-            if not BiaoGe.ItemLib.fitlerGet.shop then
+            if not hidden.shop then
                 for _, v in pairs(BG.Loot[FB].Shop) do
                     InsertItemInfo(FB, v.id, "shop", hard, ii, v.m)
                 end
             end
             -- 节日
-            if not BiaoGe.ItemLib.fitlerGet.holiday then
+            if not hidden.holiday then
                 for _, holiday in pairs(BG.Loot[FB].Holiday) do
                     for _, itemID in pairs(holiday.items) do
                         InsertItemInfo(FB, itemID, "holiday", hard, ii, holiday.name)
@@ -1399,6 +1437,7 @@ end
 
 local function StopItemLibRender()
     itemRenderFrame:SetScript("OnUpdate", nil)
+    itemRenderFrame.scan = nil
     itemRenderFrame.task = nil
 end
 
@@ -1425,6 +1464,7 @@ local function ProcessItemLibRows(self)
 end
 
 local function SetItemLib(updateID, onComplete)
+    if loadingText then loadingText:Hide() end
     mainFrame.scroll.ScrollBar:Hide()
     ReleaseItemLibRows()
 
@@ -1452,11 +1492,6 @@ local function SetItemLib(updateID, onComplete)
 end
 local function UpdateTiptext()
     local FB = BG.FB1
-    if BiaoGe.FilterClassItemDB[RealmID][BG.myName].chooseID then
-        mainFrame.noItem:SetText(L["该部位没有合适当前过滤方案的装备"])
-    else
-        mainFrame.noItem:SetText(L["请在下方选择一个过滤方案"])
-    end
     mainFrame.noItem:SetShown(not next(db))
 
     local P = BG.GetFBinfo(FB, "phase")
@@ -1489,26 +1524,46 @@ local function BeginItemLibUpdate()
     return itemUpdateID
 end
 
-local function StartUpdate(updateID)
+local function StartUpdate(updateID, state, slot)
     if not updateID then
         updateID = BeginItemLibUpdate()
     elseif updateID ~= itemUpdateID then
         return
     end
-    CheckItemInfo() -- 找出符合条件的装备
-    BG.After(0, function()
-        if updateID ~= itemUpdateID then return end
-        Sort()
-        BG.After(0, function()
-            if updateID ~= itemUpdateID then return end
-            SetItemLib(updateID, UpdateTiptext) -- 生成列表
-        end)
+    itemRenderFrame.scan = coroutine.create(CheckItemInfo)
+    itemRenderFrame:SetScript("OnUpdate", function(self)
+        if not mainFrame:IsVisible() then
+            StopItemLibRender()
+            BG.itemLibNeedUpdate = true
+            return
+        end
+        local ok, err = coroutine.resume(self.scan)
+        if not ok then
+            StopItemLibRender()
+            if loadingText then loadingText:Hide() end
+            error(err)
+        end
+        if coroutine.status(self.scan) == "dead" then
+            state.initializedSlots[slot] = true
+            StopItemLibRender()
+            BG.After(0, function()
+                if updateID ~= itemUpdateID then return end
+                Sort()
+                BG.After(0, function()
+                    if updateID ~= itemUpdateID then return end
+                    SetItemLib(updateID, UpdateTiptext)
+                end)
+            end)
+        end
     end)
 end
 
 local function StartSort()
+    -- 正在筛选时，完成后会按最新选择排序。
+    if itemRenderFrame.scan then return end
     local state = itemCacheState[BG.FB1]
-    if not state or state.status ~= "ready" then
+    local slot = state and state.slots[BiaoGe.ItemLib.ItemLibInvType[1]]
+    if not slot or not slot.ready then
         BG.UpdateItemLib()
         return
     end
@@ -1523,6 +1578,7 @@ end
 
 function BG.UpdateItemLib()
     if not mainFrame:IsVisible() then return end
+    mainFrame.fitlerGetButton:CloseMenuIfFBChanged()
     BG.itemLibNeedUpdate = false
     local updateID = BeginItemLibUpdate()
     local FB = BG.FB1
@@ -1530,14 +1586,21 @@ function BG.UpdateItemLib()
     if not state then
         state = CreateAllItemInfoCache(FB)
     end
-    if state.status ~= "ready" then
-        state.needUpdate = true
-        if not state.loadingText then
-            state.loadingText = CreateLoadingText()
-        end
+    local slot = BiaoGe.ItemLib.ItemLibInvType[1]
+    if not state.initializedSlots[slot] then
+        loadingText = loadingText or CreateLoadingText()
+        mainFrame.noItem:Hide()
+        loadingText:Show()
+    elseif loadingText then
+        loadingText:Hide()
+    end
+    if not state.indexReady then return end
+    local slotCache = state.slots[slot]
+    if not slotCache.ready then
+        LoadItemSlot(state, slotCache)
         return
     end
-    StartUpdate(updateID)
+    StartUpdate(updateID, state, slot)
 end
 
 function BG.UpdateAllItemLib()
@@ -1794,7 +1857,23 @@ function BG.ItemLibUI()
     BiaoGe.ItemLib.ItemLibInvType = BiaoGe.ItemLib.ItemLibInvType or { "INVTYPE_HEAD" }
     BiaoGe.ItemLib.itemLibOrderButtonID = BiaoGe.ItemLib.itemLibOrderButtonID or 3
     BiaoGe.ItemLib.itemLibOrder = BiaoGe.ItemLib.itemLibOrder or 1
-    BiaoGe.ItemLib.fitlerGet = BiaoGe.ItemLib.fitlerGet or {}
+    if not BiaoGe.ItemLib.sourceFilterVersion then
+        BiaoGe.ItemLib.fitlerGet = {}
+    end
+    local hidden = BiaoGe.ItemLib.fitlerGet or {}
+    BiaoGe.ItemLib.fitlerGet = hidden
+    if BiaoGe.ItemLib.sourceFilterVersion == 1 and hidden["pvp/currency"] then
+        for FB in pairs(BG.phaseFBtable) do
+            local loot = BG.Loot[FB]
+            if loot then
+                for _, cost in pairs(loot.PVP_currency) do
+                    hidden[SourceKey("currency", cost.currencyID)] = true
+                end
+            end
+        end
+        hidden["pvp/currency"] = nil
+    end
+    BiaoGe.ItemLib.sourceFilterVersion = 2
     BiaoGe.ItemLib.iLevel = BiaoGe.ItemLib.iLevel or {}
 
     mainFrame = BG.ItemLibMainFrame
@@ -1927,6 +2006,8 @@ function BG.ItemLibUI()
             t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
             t:SetPoint("TOP", 0, -38)
             t:SetTextColor(.5, .5, .5)
+            t:SetText(L["该部位没有合适当前过滤方案的装备"])
+            t:Hide()
             mainFrame.noItem = t
         end
 
@@ -1972,124 +2053,187 @@ function BG.ItemLibUI()
                 StartSort()
             end)
         end
-        CreateLine(mainFrame["title1"], 0, WIDTH - 20)
+        CreateLine(mainFrame["title1"], -1, WIDTH - 20)
+    end
 
-        -- 获取途径过滤
-        do
-            local parent = mainFrame["title4"]
-            local bt = CreateFrame("Button", nil, parent) -- 下滚
-            bt:SetSize(35, 25)
-            bt:SetPoint("RIGHT", parent, "RIGHT", 5, 0)
-            bt.normalTex = bt:CreateTexture()
-            bt.normalTex:SetPoint("CENTER")
-            bt.normalTex:SetSize(20, 20)
-            bt.normalTex:SetTexture("interface/garrison/garrisonbuildingui")
-            bt.normalTex:SetTexCoord(0.28, 0.33, 0.9, 1)
-            bt:SetNormalTexture(bt.normalTex)
-            bt.highlightTex = bt:CreateTexture()
-            bt.highlightTex:SetPoint("CENTER")
-            bt.highlightTex:SetSize(20, 20)
-            bt.highlightTex:SetTexture("interface/garrison/garrisonbuildingui")
-            bt.highlightTex:SetTexCoord(0.28, 0.33, 0.9, 1)
-            bt:SetHighlightTexture(bt.highlightTex)
-            mainFrame.fitlerGetButton = bt
-            bt:SetScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT", 0, 0)
-                GameTooltip:ClearLines()
-                GameTooltip:AddLine(L["获取途径显示"], 1, 1, 1, true)
-                GameTooltip:Show()
-            end)
-            bt:SetScript("OnLeave", GameTooltip_Hide)
+    -- 获取途径过滤
+    do
+        local parent = mainFrame["title4"]
+        local bt = BG.CreateButton(parent, true)
+        bt:SetSize(80, BUTTONHEIGHT)
+        bt:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+        bt:SetText(L["过滤器"])
+        mainFrame.fitlerGetButton = bt
 
-
-            local function UpdateTex()
-                local hasFitlerGet
-                for kk, vv in pairs(BG.itemLibGetFiter) do
-                    for k, v in pairs(BiaoGe.ItemLib.fitlerGet) do
-                        if vv.name2 == k then
-                            hasFitlerGet = true
-                            break
+        local hidden = BiaoGe.ItemLib.fitlerGet
+        local function MakeGroup(category)
+            local labels, ranks, icons = {}, {}, {}
+            for _, FB in ipairs(BG.phaseFBtable[BG.FB1]) do
+                local loot = BG.Loot[FB]
+                if category == "world" then
+                    if loot.World[1] then
+                        return { { key = "world", text = L["世界掉落"] } }
+                    end
+                elseif category == "raid" then
+                    labels[FB] = BG.GetFBinfo(FB, "localName") or FB
+                elseif category == "fb5" then
+                    for name in pairs(loot.Team) do labels[name] = name end
+                elseif category == "quest" then
+                    for _, quest in pairs(loot.Quest) do
+                        local name = QuestGroup(quest)
+                        labels[name] = name ~= "" and name or QUESTS_LABEL
+                    end
+                elseif category == "faction" then
+                    for key in pairs(loot.Faction) do
+                        local id = strsplit(":", key)
+                        labels[id] = labels[id] or GetFactionLabel(id) or id
+                    end
+                elseif category == "profession" or category == "worldboss" then
+                    local sources = category == "profession" and loot.Profession or loot.WorldBoss
+                    for name in pairs(sources) do
+                        labels[name] = L[name]
+                        if category == "profession" then icons[name] = professionIcons[name] end
+                    end
+                elseif category == "currency" then
+                    for _, costs in ipairs({ loot.Currency, loot.PVP_currency }) do
+                        for _, cost in pairs(costs) do
+                            local id = cost.currencyID
+                            if not labels[id] then
+                                local data = GetCurrencyInfoCached(id)
+                                labels[id] = data and data.name or tostring(id)
+                                icons[id] = data and data.iconFileID
+                            end
                         end
                     end
-                    if hasFitlerGet then break end
-                end
-                if hasFitlerGet then
-                    bt.normalTex:SetVertexColor(0, 1, 0)
-                    bt.highlightTex:SetVertexColor(0, 1, 0)
-                else
-                    bt.normalTex:SetVertexColor(1, 1, 1)
-                    bt.highlightTex:SetVertexColor(1, 1, 1)
+                    for _, items in pairs(loot.Sod_Currency) do
+                        for _, desc in pairs(items) do
+                            local name, cost, icon, _, itemCost = strsplit("-", desc)
+                            labels[name] = name
+                            if not icons[name] then
+                                icons[name] = tonumber(icon)
+                                if not icons[name] and itemCost and itemCost ~= "" and tonumber(cost) then
+                                    icons[name] = select(5, GetItemInfoInstant(tonumber(cost)))
+                                end
+                            end
+                        end
+                    end
+                elseif category == "pvp" then
+                    for key in pairs(loot.PVP) do
+                        labels[key], ranks[key] = GetRankLabel(key)
+                        icons[key] = format("interface/pvprankbadges/pvprank%02d", ranks[key])
+                    end
                 end
             end
-            UpdateTex()
-
-            local f = CreateFrame("Frame", nil, bt, "BackdropTemplate")
-            f:SetBackdrop({
-                bgFile = "Interface/ChatFrame/ChatFrameBackground",
-                edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-                edgeSize = 10,
-                insets = { left = 3, right = 3, top = 3, bottom = 3 }
-            })
-            f:SetBackdropColor(0, 0, 0, 0.8)
-            f:SetSize(180, #BG.itemLibGetFiter * 25 + 40)
-            f:SetPoint("TOPLEFT", mainFrame.bg, "TOPRIGHT", 0, 1)
-            f:EnableMouse(true)
-            f:SetFrameLevel(110)
-            f:Hide()
-
-            mainFrame.fitlerGetButton:SetScript("OnClick", function(self)
-                BG.PlaySound(1)
-                if f:IsVisible() then
-                    f:Hide()
-                else
-                    f:Show()
-                end
+            local children = {}
+            for id, label in pairs(labels) do
+                tinsert(children, { key = SourceKey(category, id), text = label, rank = ranks[id], icon = icons[id] })
+            end
+            sort(children, function(a, b)
+                if a.rank and a.rank ~= b.rank then return a.rank < b.rank end
+                if a.text == b.text then return a.key < b.key end
+                return a.text < b.text
             end)
-
-            local t = f:CreateFontString()
-            t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
-            t:SetPoint("TOP", f, "TOP", 0, -10)
-            t:SetTextColor(RGB("FFD100"))
-            t:SetText(L["获取途径显示"])
-            t:SetJustifyH("CENTER")
-
-            BG.CreateCloseButton(f)
-
-            local buttons = {}
-            for i, v in ipairs(BG.itemLibGetFiter) do
-                local bt = CreateFrame("CheckButton", nil, f, "ChatConfigCheckButtonTemplate")
-                bt:SetSize(25, 25)
-                if i == 1 then
-                    bt:SetPoint("TOPLEFT", f, 10, -30)
-                else
-                    bt:SetPoint("TOPLEFT", buttons[i - 1], "BOTTOMLEFT", 0, -0)
-                end
-                bt.name = v.name
-                bt.name2 = v.name2
-                bt.Text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
-                bt.Text:SetText(v.name)
-                bt:SetHitRectInsets(0, -bt.Text:GetWidth(), 0, 0)
-                bt.Text:SetWidth(150)
-                bt.Text:SetWordWrap(false)
-
-                tinsert(buttons, bt)
-                if BiaoGe.ItemLib.fitlerGet[bt.name2] then
-                    bt:SetChecked(false)
-                else
-                    bt:SetChecked(true)
-                end
-                bt:SetScript("OnClick", function(self)
-                    BG.PlaySound(1)
-                    if self:GetChecked() then
-                        BiaoGe.ItemLib.fitlerGet[self.name2] = nil
-                    else
-                        BiaoGe.ItemLib.fitlerGet[self.name2] = true
-                    end
-                    UpdateTex()
-                    BG.UpdateItemLib()
-                end)
+            if #children > 0 or category == "shop" or category == "holiday" then
+                return children
             end
         end
+
+        local groups, menuFB
+        local function CreateGroups()
+            groups = {}
+            menuFB = BG.FB1
+            local difficulties
+            for _, source in ipairs(BG.itemLibGetFiter) do
+                if source.name2 ~= "raid" and source.name2:match("^raid") then
+                    if not difficulties then
+                        difficulties = {}
+                        tinsert(groups, { text = L["团本"], children = difficulties })
+                    end
+                    tinsert(difficulties, { key = source.name2, text = source.name })
+                else
+                    local children = MakeGroup(source.name2)
+                    if children then
+                        tinsert(groups, { text = source.name, key = source.name2, children = children })
+                    end
+                end
+            end
+        end
+
+        local function HiddenCount(children)
+            local count = 0
+            for _, child in ipairs(children) do
+                if hidden[child.key] then count = count + 1 end
+            end
+            return count
+        end
+        function bt:CloseMenuIfFBChanged()
+            if menuFB ~= BG.FB1 then
+                groups = nil
+                if LibBG:IsOpen(self) then LibBG:Close() end
+            end
+        end
+
+        local function Checkbox(option)
+            return {
+                text = option.icon and (AddTexture(option.icon) .. " " .. option.text) or option.text,
+                isNotRadio = true,
+                keepShownOnClick = true,
+                checked = function() return not hidden[option.key] end,
+                func = function()
+                    hidden[option.key] = not hidden[option.key] or nil
+                    BG.UpdateItemLib()
+                end,
+            }
+        end
+        bt:SetScript("OnClick", function(self)
+            BG.PlaySound(1)
+            if LibBG:IsOpen(self) then
+                LibBG:Close()
+                return
+            end
+            CreateGroups()
+            local options = {}
+            for _, group in ipairs(groups) do
+                local children = group.children
+                if #children == 0 then
+                    tinsert(options, Checkbox(group))
+                else
+                    local function ToggleAll()
+                        local hide = HiddenCount(children) == 0 or nil
+                        for _, child in ipairs(children) do hidden[child.key] = hide end
+                        BG.UpdateItemLib()
+                    end
+                    local submenu = {
+                        {
+                            text = L["全选"],
+                            isNotRadio = true,
+                            keepShownOnClick = true,
+                            checked = function() return HiddenCount(children) == 0 end,
+                            func = ToggleAll,
+                        },
+                        { separator = true },
+                    }
+                    for _, child in ipairs(children) do tinsert(submenu, Checkbox(child)) end
+                    tinsert(options, {
+                        text = group.text,
+                        notCheckable = true,
+                        keepShownOnClick = true,
+                        func = ToggleAll,
+                        menuList = submenu,
+                        textGray = function()
+                            local count = HiddenCount(children)
+                            if count == #children then return .45 end
+                            if count > 0 then return .72 end
+                        end,
+                    })
+                end
+            end
+            LibBG:UIDropDownMenu_SetAnchor(self, 0, 0, "TOPLEFT", self, "BOTTOMLEFT")
+            LibBG:EasyMenu(options, self, self, 0, 0, "MENU", 2)
+        end)
+        bt:SetScript("OnHide", function(self)
+            if LibBG:IsOpen(self) then LibBG:Close() end
+        end)
     end
 
     -- 装备部位
@@ -2115,11 +2259,15 @@ function BG.ItemLibUI()
             -- { name = INVTYPE_RELIC, name2 = "INVTYPE_RELIC", key = { "INVTYPE_RELIC" } },                                                 -- 圣物
         }
         BG.invtypetable2 = {}
+        local savedLoc = BiaoGe.ItemLib.ItemLibInvType[1]
+        local selectedGroup = BG.invtypetable[1]
         for _, v in ipairs(BG.invtypetable) do
             for _, EquipLoc in ipairs(v.key) do
                 BG.invtypetable2[EquipLoc] = v.name2
+                if EquipLoc == savedLoc then selectedGroup = v end
             end
         end
+        BiaoGe.ItemLib.ItemLibInvType = selectedGroup.key
 
         local f = CreateFrame("Frame", nil, mainFrame.bg, "BackdropTemplate")
         f:SetBackdrop({
@@ -2222,6 +2370,21 @@ function BG.ItemLibUI()
                 BiaoGe.ItemLib.iLevel[FB] = nil
                 BG.UpdateItemLib()
             end
+        end)
+
+        local boe = CreateFrame("CheckButton", nil, mainFrame, "ChatConfigCheckButtonTemplate")
+        boe:SetPoint("LEFT", edit, "RIGHT", 30, -1)
+        boe:SetSize(24, 24)
+        boe.Text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
+        boe.Text:SetTextColor(1, 0.82, 0)
+        boe.Text:SetText(L["仅显示装绑装备"])
+        boe.Text:ClearAllPoints()
+        boe.Text:SetPoint("LEFT", boe, "RIGHT", 0, 1)
+        boe:SetHitRectInsets(0, -boe.Text:GetWidth(), 0, 0)
+        boe:SetChecked(BiaoGe.ItemLib.onlyBindOnEquip == true)
+        boe:SetScript("OnClick", function(self)
+            BiaoGe.ItemLib.onlyBindOnEquip = self:GetChecked() and true or nil
+            BG.UpdateItemLib()
         end)
     end
 
@@ -2456,6 +2619,18 @@ end
 BG.itemLibNeedUpdate = true
 BG.Init2(function()
     mainFrame.first = true
+    BG.RegisterEvent({ "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED" }, function()
+        for itemID, count in pairs(costItemCounts) do
+            if GetItemCount(itemID, true) ~= count then
+                if mainFrame:IsVisible() then
+                    BG.UpdateItemLib()
+                else
+                    BG.itemLibNeedUpdate = true
+                end
+                return
+            end
+        end
+    end)
     mainFrame:HookScript("OnShow", function(self)
         if BG.itemLibNeedUpdate then
             BG.After(mainFrame.first and 0.2 or 0, function()

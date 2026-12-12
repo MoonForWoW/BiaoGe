@@ -74,6 +74,7 @@ elseif BG.IsForever then
         16247, -- 公式：附魔双手武器 - 超强冲击
         17966, -- 奥妮克希亚皮袋
         15410, -- 奥妮克希亚鳞片
+        274030, -- 可塑自然精华
     }
 elseif BG.IsTBC then
     BG.Loot.blacklist = {
