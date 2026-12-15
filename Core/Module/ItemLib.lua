@@ -1182,6 +1182,13 @@ local function ItemLibCellOnMouseDown(self, button)
     end
 end
 
+local function ShowItemLibRowHighlight(self)
+    local row = self.row
+    if row and row.data then
+        row.ds:Show()
+    end
+end
+
 local function ItemLibCellOnEnter(self)
     local row = self.row
     local data = row and row.data
@@ -1213,7 +1220,6 @@ local function ItemLibCellOnEnter(self)
     GameTooltip:ClearLines()
     GameTooltip:SetHyperlink(BG.SetSpecIDToLink(data.link))
     BG.SetZUGSetTooltip(data.itemID, point)
-    row.ds:Show()
 
     BG.DressUpLastButton = self
     if IsControlKeyDown() and not IsShiftKeyDown() then
@@ -1268,7 +1274,7 @@ local function CreateItemLibRow()
         cell.Text:SetWidth(cell:GetWidth())
         cell.Text:SetWordWrap(false)
         cell:SetScript("OnMouseDown", ItemLibCellOnMouseDown)
-        BG.OnEnterDelay(cell, ItemLibCellOnEnter, BG.itemOnEnterDelay)
+        BG.OnEnterDelay(cell, ItemLibCellOnEnter, BG.itemOnEnterDelay, nil, ShowItemLibRowHighlight)
         BG.OnLeaveDelay(cell, ItemLibCellOnLeave)
     end
 

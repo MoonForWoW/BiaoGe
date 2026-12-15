@@ -1603,7 +1603,7 @@ BG.Init2(function()
     end
     if IsAddOnLoaded("BiaoGe") then
         StaticPopupDialogs["BiaoGeIsLoaded"] = {
-            text = L["你已安装最新版BiaoGeX插件，需要禁用BiaoGe插件，否则会造成冲突！"],
+            text = L["%s插件提醒：你已安装最新版BiaoGeX插件，需要禁用BiaoGe插件，否则会造成冲突！"]:format(AddonName),
             button1 = L["禁用"],
             OnAccept = OnAccept,
             whileDead = true,
@@ -1612,7 +1612,7 @@ BG.Init2(function()
         StaticPopup_Show("BiaoGeIsLoaded")
     elseif #BGLiteAddons ~= 0 then
         StaticPopupDialogs["BiaoGeBGLiteIsLoaded"] = {
-            text = L["检测到已加载BGLite系列插件，请禁用后重载游戏，否则会造成冲突！"],
+            text = L["%s插件提醒：检测到已加载BGLite系列插件，请禁用后重载游戏，否则会造成冲突！"]:format(AddonName),
             button1 = L["禁用"],
             OnAccept = OnAccept,
             whileDead = true,

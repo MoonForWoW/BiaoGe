@@ -530,9 +530,6 @@ function BG.FBZhuangBeiUI(FB, t, b, bb, i, ii, scrollFrame)
     -- 鼠标悬停在装备时
     BG.OnEnterDelay(bt, function(self)
         self.isEnter = true
-        if bossnum ~= Maxb[FB] + 2 or (bossnum == Maxb[FB] + 2 and i == 4) then
-            BG.FrameDs[FB .. 1]["boss" .. bossnum]["ds" .. i]:Show()
-        end
         if not tonumber(self:GetText()) then
             local link = self:GetText()
             local itemID = GetItemID(link)
@@ -588,7 +585,11 @@ function BG.FBZhuangBeiUI(FB, t, b, bb, i, ii, scrollFrame)
             end
         end
         OnEnterZhiChuPercent(self)
-    end, BG.itemOnEnterDelay)
+    end, BG.itemOnEnterDelay, nil, function(self)
+        if bossnum ~= Maxb[FB] + 2 or (bossnum == Maxb[FB] + 2 and i == 4) then
+            BG.FrameDs[FB .. 1]["boss" .. bossnum]["ds" .. i]:Show()
+        end
+    end)
     BG.OnLeaveDelay(bt, function(self)
         self.isEnter = false
         BG.FrameDs[FB .. 1]["boss" .. bossnum]["ds" .. i]:Hide()

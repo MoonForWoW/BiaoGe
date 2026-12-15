@@ -252,10 +252,6 @@ BG.Init(function()
                         end
                         BG.OnEnterDelay(f, function(self)
                             self.isEnter = true
-                            for _ii, v in ipairs(mainFrame.buttons) do
-                                mainFrame.buttons[_ii][1].ds:Hide()
-                            end
-                            mainFrame.buttons[ii][1].ds:Show()
                             if self.link then
                                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT", 0, 0)
                                 GameTooltip:ClearLines()
@@ -267,7 +263,12 @@ BG.Init(function()
                                 GameTooltip:AddLine(self.onenter, 1, 1, 1, true)
                                 GameTooltip:Show()
                             end
-                        end, BG.itemOnEnterDelay)
+                        end, BG.itemOnEnterDelay, nil, function(self)
+                            for _ii, v in ipairs(mainFrame.buttons) do
+                                mainFrame.buttons[_ii][1].ds:Hide()
+                            end
+                            mainFrame.buttons[ii][1].ds:Show()
+                        end)
                         BG.OnLeaveDelay(f, function(self)
                             self.isEnter = false
                             mainFrame.buttons[ii][1].ds:Hide()

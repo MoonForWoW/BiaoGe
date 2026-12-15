@@ -109,6 +109,9 @@ local function AddTexture(Texture, y, coord, width)
         tex = "132064"
     elseif Texture == "MAINASSIST" then                -- 主助理
         tex = "132063"
+    elseif BG.IsForever and GetMicroIconForRole and
+        (Texture == "TANK" or Texture == "HEALER" or Texture == "DAMAGER") then
+        return "|A:" .. GetMicroIconForRole(Texture) .. ":0:0|a"
     elseif Texture == "TANK" then                      -- 坦克职责
         return "|A:ui-lfg-roleicon-tank:0:0|a"
     elseif Texture == "HEALER" then                    -- 治疗职责
@@ -849,11 +852,15 @@ function BG.GetNpcID(guid)
     end
 end
 
-function BG.OnEnterDelay(self, func, delay, isHook)
+-- onEnterNow 用于立即显示当前行底色，func 在悬停达到指定时间后执行。
+function BG.OnEnterDelay(self, func, delay, isHook, onEnterNow)
     delay = delay or .4
     local script = isHook and self.HookScript or self.SetScript
     script(self, "OnEnter", function(self)
         self.isOnEnter = true
+        if onEnterNow then
+            onEnterNow(self)
+        end
         if func then
             self.t = 0
             self:SetScript("OnUpdate", function(self, t)

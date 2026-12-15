@@ -194,7 +194,6 @@ function BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
     end)
     -- 鼠标悬停在装备时
     BG.OnEnterDelay(bt, function(self)
-        BG.DuiZhangFrameDs[FB .. 1]["boss" .. b]["ds" .. i]:Show()
         if not tonumber(self:GetText()) then
             local link = bt:GetText()
             local itemID = select(1, GetItemID(link))
@@ -209,7 +208,9 @@ function BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
                 GameTooltip:SetHyperlink(BG.SetSpecIDToLink(link))
             end
         end
-    end, BG.itemOnEnterDelay)
+    end, BG.itemOnEnterDelay, nil, function(self)
+        BG.DuiZhangFrameDs[FB .. 1]["boss" .. b]["ds" .. i]:Show()
+    end)
     BG.OnLeaveDelay(bt, function(self)
         BG.DuiZhangFrameDs[FB .. 1]["boss" .. b]["ds" .. i]:Hide()
         GameTooltip:Hide()

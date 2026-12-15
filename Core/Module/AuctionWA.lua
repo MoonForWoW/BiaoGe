@@ -121,7 +121,7 @@ BG.Init(function()
         aura.MiniMoneyTbl = {
             -- 小于该价格时，每次加价幅度，最低加价幅度
             { 50, 1, 1 },
-            { 100, 10, 1 },
+            { 100, BG.IsForever and 50 or 10, 1 },
             { 2000, 100, 100 },
             { 5000, 200, 100 },
             { 1 * 10000, 500, 100 },
@@ -133,6 +133,9 @@ BG.Init(function()
             { 100 * 10000, 50000, 1000 },
             { nil, 100000, 5000 },
         }
+        if BG.IsForever then
+            tinsert(aura.MiniMoneyTbl, 3, { 1000, 50, 10 })
+        end
     end
 
     -- 字体
@@ -931,6 +934,7 @@ BG.Init(function()
                 end
             end
         end
+
         function aura.SendMyMoney_OnEnter(self)
             local f = self.owner
             if f.mod == "anonymous" and not f.start and not aura.IsMe(f) then

@@ -75,6 +75,7 @@ elseif BG.IsForever then
         17966, -- 奥妮克希亚皮袋
         15410, -- 奥妮克希亚鳞片
         274030, -- 可塑自然精华
+        275985, -- 无暇的猫头鹰雕像
     }
 elseif BG.IsTBC then
     BG.Loot.blacklist = {

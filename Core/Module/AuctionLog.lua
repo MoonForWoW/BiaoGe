@@ -1982,8 +1982,9 @@ BG.Init(function()
                     end
                     BG.DressUpLastButton = self
                 end
+            end, BG.itemOnEnterDelay, nil, function(self)
                 self.bts.ds:Show()
-            end, BG.itemOnEnterDelay)
+            end)
             BG.OnLeaveDelay(f, function(self)
                 GameTooltip:Hide()
                 BG.Hide_AllHighlight()
