@@ -71,18 +71,14 @@ local function CheckTimeOut(time)
 end
 
 local function Send(num, sumMoney, FB)
-    local FBtext = ""
     local FBName = BG.GetFBinfo(FB, "shortName")
-    if FBName then
-        FBtext = L["，"] .. BG.STC_b1(FBName)
-    end
-    local link = format(L["|Hgarrmission:BiaoGeDuiZhang:%s|h[点击：对账]（|cff00ff00装备总收入%s|r%s）"],
-        num, BG.FormatNumber(sumMoney, 5), FBtext)
-    SendSystemMessage(link)
+    local FBtext = FBName and L["，"] .. BG.STC_b1(FBName) or ""
+    SendSystemMessage(format(L["|Hgarrmission:BiaoGeDuiZhang:%s|h[点击：对账]（|cff00ff00装备总收入%s|r%s）"],
+        num, BG.FormatNumber(sumMoney, 5), FBtext))
+    if not FBName then return end
     BG.After(0.1, function()
-        local link = format(L["|Hgarrmission:BiaoGeDuiZhangCopy:%s:%s|h[ALT+点击：复制账单]（|cff00ff00仅对装备收入有效|r）"],
-            num, FB)
-        SendSystemMessage(link)
+        SendSystemMessage(format(L["|Hgarrmission:BiaoGeDuiZhangCopy:%s:%s|h[ALT+点击：复制账单]（|cff00ff00仅对装备收入有效|r）"],
+            num, FB))
     end)
 end
 

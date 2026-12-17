@@ -3621,6 +3621,19 @@ BG.Init(function()
                 BG.options["button" .. name] = f
                 SetParent(f, "allLootToMe")
 
+                h = h + 30
+                local name = "auctionOnGiveLoot"
+                BG.options[name .. "reset"] = 0
+                BiaoGe.options[name] = BiaoGe.options[name] or BG.options[name .. "reset"]
+                local ontext = {
+                    L["一键分配时同时开拍"],
+                    L["手动点击一键分配时，对拾取框里有预设价格的装备发起拍卖，效果等同于点击开拍。"],
+                    L["自动分配时不会开拍。"],
+                }
+                local f = O.CreateCheckButton(name, L["一键分配时同时开拍"], others, 40, height - h, ontext, true)
+                BG.options["button" .. name] = f
+                SetParent(f, "allLootToMe")
+
                 if BG.IsTitan then
                     h = h + 30
                     local name = "autoSetLootNum"
