@@ -984,7 +984,7 @@ BG.Init(function()
                 L["悬浮框显示插件名字"],
                 L["取消勾选后，悬浮框仅显示插件图标"],
             }
-            local f = O.CreateCheckButton(name, AddTexture('QUEST')..L["悬浮框显示插件名字"], mainIconOptions, 10, -75, ontext, true)
+            local f = O.CreateCheckButton(name, AddTexture('QUEST') .. L["悬浮框显示插件名字"], mainIconOptions, 10, -75, ontext, true)
             f:HookScript("OnClick", function()
                 if BG.MainIcon then
                     BG.MainIcon:UpdateNameVisibility()
@@ -3630,7 +3630,7 @@ BG.Init(function()
                     L["手动点击一键分配时，对拾取框里有预设价格的装备发起拍卖，效果等同于点击开拍。"],
                     L["自动分配时不会开拍。"],
                 }
-                local f = O.CreateCheckButton(name, L["一键分配时同时开拍"], others, 40, height - h, ontext, true)
+                local f = O.CreateCheckButton(name, AddTexture('QUEST') .. L["一键分配时同时开拍"], others, 40, height - h, ontext, true)
                 BG.options["button" .. name] = f
                 SetParent(f, "allLootToMe")
 
@@ -3775,7 +3775,7 @@ BG.Init(function()
                 BG.options[name .. "reset"] = 0
                 local ontext = {
                     L["简化装备提示文本"],
-                    L["将装备上的法术伤害、治疗效果和单系法术伤害说明缩短，保留原数值。"],
+                    L["简化装备上的爆击、命中、急速、防御、法术伤害和治疗等属性说明，保留原数值。"],
                 }
                 local f = O.CreateCheckButton(name, AddTexture('QUEST') .. L["简化装备提示文本"], others, 15, height - h, ontext, true, { BG.UpdateSimplifyTooltip })
                 BG.options["button" .. name] = f

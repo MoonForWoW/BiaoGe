@@ -29,7 +29,6 @@ BG.Init(function()
         return floor((BG.FBHeight[BG.FB1] - 35) / 20 - 1)
     end
     local maxButton = GetMaxButton()
-    local notItem
 
     local bt = CreateFrame("Button", nil, BG.MainFrame)
     do
@@ -87,6 +86,11 @@ BG.Init(function()
         f:SetScript("OnMouseDown", function(self)
             BG.MainFrame:GetScript("OnMouseDown")(BG.MainFrame)
         end)
+        local pending
+        local function RefreshBag()
+            pending = nil
+            if f:IsVisible() then BG.UpdateItemGuoQiFrame() end
+        end
         f:SetScript("OnShow", function(self)
             BG.UpdateItemGuoQiFrame()
             self:RegisterEvent("BAG_UPDATE_DELAYED")
@@ -95,7 +99,9 @@ BG.Init(function()
             self:UnregisterEvent("BAG_UPDATE_DELAYED")
         end)
         f:SetScript("OnEvent", function(self)
-            BG.After(0.2, BG.UpdateItemGuoQiFrame)
+            if pending then return end
+            pending = true
+            BG.After(0.2, RefreshBag)
         end)
 
         BG.CreateCloseButton(f)
@@ -115,41 +121,56 @@ BG.Init(function()
     local function UpdateFrameSize()
         BG.itemGuoQiFrame:SetHeight(BG.FBHeight[BG.FB1])
         maxButton = GetMaxButton()
+        f.maxButton = maxButton
+    end
+
+    local maxTradeMinutes = BG.IsNewUI and 240 or 120
+    local tradePattern = BIND_TRADE_TIME_REMAINING:gsub("%%s", "(.+)")
+    local hourPattern = "(%d+)" .. L["小时"]
+    local minutePattern = "(%d+)" .. L["分钟"]
+    local function GetTradeTime(b, i)
+        -- 支持直接读取提示数据时，省去创建和排版物品提示的开销。
+        local data = C_TooltipInfo and C_TooltipInfo.GetBagItem and C_TooltipInfo.GetBagItem(b, i)
+        local lines = data and data.lines
+        if not lines or #lines == 0 then
+            lines = nil
+            BiaoGeTooltip3:SetOwner(UIParent, "ANCHOR_NONE", 0, 0)
+            BiaoGeTooltip3:ClearLines()
+            BiaoGeTooltip3:SetBagItem(b, i)
+        end
+        for n = 1, lines and #lines or BiaoGeTooltip3:NumLines() do
+            local text
+            if lines then
+                text = lines[n].leftText
+            else
+                local line = _G["BiaoGeTooltip3TextLeft" .. n]
+                text = line and line:GetText()
+            end
+            if not BG.IsSecret(text) and text then
+                local remaining = text:match(tradePattern)
+                if remaining then
+                    local h = tonumber(remaining:match(hourPattern))
+                    local m = tonumber(remaining:match(minutePattern))
+                    if h or m then return (h or 0) * 60 + (m or 0) end
+                    return
+                end
+            end
+        end
     end
 
     local function UpdateTime()
         wipe(BG.itemGuoQiFrame.tbl)
         for b = 0, BG.IsNewUI and NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS do
             for i = 1, C_Container.GetContainerNumSlots(b) do
-                local link = C_Container.GetContainerItemLink(b, i)
-                if link then
-                    local itemID = GetItemInfoInstant(link)
-                    BiaoGeTooltip3:SetOwner(UIParent, "ANCHOR_NONE", 0, 0)
-                    BiaoGeTooltip3:ClearLines()
-                    BiaoGeTooltip3:SetBagItem(b, i)
-
-                    local ii = 1
-                    while _G["BiaoGeTooltip3TextLeft" .. ii] do
-                        local tx = _G["BiaoGeTooltip3TextLeft" .. ii]:GetText()
-                        if tx then
-                            local time = tx:match(BIND_TRADE_TIME_REMAINING:gsub("%%s", "(.+)"))
-                            if time then
-                                local h = tonumber(time:match("(%d+)" .. L["小时"]))
-                                local m = tonumber(time:match("(%d+)" .. L["分钟"]))
-                                local time = 0
-                                if h then
-                                    time = time + h * 60
-                                end
-                                if m then
-                                    time = time + m
-                                end
-                                if h or m then
-                                    tinsert(BG.itemGuoQiFrame.tbl, { time = time, link = link, itemID = itemID, b = b, i = i })
-                                end
-                                break
-                            end
+                local info = C_Container.GetContainerItemInfo(b, i)
+                if info and info.isBound ~= false then
+                    local time = GetTradeTime(b, i)
+                    if time then
+                        local link = info.hyperlink or C_Container.GetContainerItemLink(b, i)
+                        if link then
+                            local itemID = info.itemID or GetItemInfoInstant(link)
+                            tinsert(BG.itemGuoQiFrame.tbl, { time = time, link = link, itemID = itemID, b = b, i = i })
                         end
-                        ii = ii + 1
                     end
                 end
             end
@@ -170,9 +191,9 @@ BG.Init(function()
         -- }
     end
 
-    local function CreateButton(ii, vv)
-        local link, itemID, time, b, i = vv.link, vv.itemID, vv.time, vv.b, vv.i
-
+    -- 按行号复用控件，buttons 只保留当前显示的行，供筛选和高亮遍历。
+    local buttonPool = {}
+    local function CreateButton(ii)
         local f = CreateFrame("Frame", nil, BG.itemGuoQiFrame, "BackdropTemplate")
         f:SetSize(BG.itemGuoQiFrame:GetWidth() - 4, 20)
         if ii == 1 then
@@ -181,21 +202,14 @@ BG.Init(function()
             f:SetPoint("TOPRIGHT", BG.itemGuoQiFrame.buttons[ii - 1], "BOTTOMRIGHT", 0, 0)
         end
         f:EnableMouse(true)
-        f:Show()
-        f.link = link
-        f.itemID = itemID
-        f.time = time
-        f.b = b
-        f.i = i
-        tinsert(BG.itemGuoQiFrame.buttons, f)
-        BG.UpdateFilter(f, link)
+        f.filterLinkIdentity = true
 
         local tex = f:CreateTexture(nil, "BACKGROUND")
         tex:SetAllPoints()
         if ii % 2 == 0 then
-            tex:SetColorTexture(.5, .5, .5, .15)
-        else
             tex:SetColorTexture(0, 0, 0, .25)
+        else
+            tex:SetColorTexture(.5, .5, .5, .15)
         end
 
         local ds = f:CreateTexture()
@@ -206,9 +220,9 @@ BG.Init(function()
         f:SetScript("OnMouseDown", function(self, button)
             if IsShiftKeyDown() then
                 BG.PlaySound(1)
-                BG.InsertLink(link)
+                BG.InsertLink(self.link)
             elseif IsAltKeyDown() then
-                BG.StartAuction(link, f, true, nil, button == "RightButton")
+                BG.StartAuction(self.link, self, true, nil, button == "RightButton")
             end
         end)
         f:SetScript("OnEnter", function(self)
@@ -216,12 +230,12 @@ BG.Init(function()
             if not BG.IsHideTooltipKeyDown() then
                 GameTooltip:SetOwner(self, "ANCHOR_LEFT", 0, 0)
                 GameTooltip:ClearLines()
-                GameTooltip:SetBagItem(b, i)
+                GameTooltip:SetBagItem(self.b, self.i)
                 GameTooltip:AddLine(L['< 按住CTRL+SHIFT隐藏此界面 >'], 0, 1, 0, true)
                 GameTooltip:Show()
             end
-            BG.Show_AllHighlight(link, "outtime")
-            BG.SetHistoryMoney(itemID)
+            BG.Show_AllHighlight(self.link, "outtime")
+            BG.SetHistoryMoney(self.itemID)
             if IsAltKeyDown() and BG.IsML and BiaoGe.options["autoAuctionStart"] == 1 then
                 SetCursor("interface/cursor/repair")
             end
@@ -243,160 +257,99 @@ BG.Init(function()
         local icon = f:CreateTexture(nil, 'ARTWORK')
         icon:SetPoint('LEFT', 1, 0)
         icon:SetSize(16, 16)
-        icon:SetTexture(select(5, GetItemInfoInstant(link)))
+        f.icon = icon
 
         local t = f:CreateFontString()
         t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
         t:SetPoint("LEFT", 18, 0)
         t:SetJustifyH("LEFT")
-        t:SetText(link:gsub("%[", ""):gsub("%]", ""))
+        f.itemName = t
         t:SetWidth(90)
         t:SetWordWrap(false)
 
         local sb = CreateFrame("StatusBar", nil, f)
         sb:SetPoint("LEFT", t, "RIGHT", 2, 0)
         sb:SetSize(55, 15)
-        sb:SetMinMaxValues(0, 120)
-        sb:SetValue(time)
+        sb:SetMinMaxValues(0, maxTradeMinutes)
+        f.bar = sb
         sb:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-        if time >= 30 then
-            sb:SetStatusBarColor(0, 1, 0)
-        else
-            sb:SetStatusBarColor(1, 0, 0)
-        end
+        local label = sb:CreateFontString()
+        label:SetFont(BIAOGE_TEXT_FONT, 12, "OUTLINE")
+        f.timeLabel = label
+        f.hover = ds
+        buttonPool[ii] = f
+        return f
+    end
 
-        local t = sb:CreateFontString()
-        t:SetFont(BIAOGE_TEXT_FONT, 12, "OUTLINE")
-        t:SetPoint("LEFT", sb:GetWidth() * time / 120, 0)
-        t:SetText(time .. "m")
-        if time >= 30 then
-            t:SetTextColor(0, 1, 0)
-        else
-            t:SetTextColor(1, 0, 0)
+    local function UpdateButton(bt, item)
+        local changed = bt.link ~= item.link or bt.b ~= item.b or bt.i ~= item.i or bt.itemID ~= item.itemID
+        local time = item.time
+        bt.link, bt.itemID, bt.time = item.link, item.itemID, time
+        bt.b, bt.i = item.b, item.i
+        if changed then
+            bt.filterLink = item.link
+            bt:SetAlpha(1)
+            bt.icon:SetTexture(select(5, GetItemInfoInstant(item.link)))
+            bt.itemName:SetText(item.link:gsub("%[", ""):gsub("%]", ""))
+        end
+        BG.UpdateFilter(bt, item.link)
+
+        local bar, label = bt.bar, bt.timeLabel
+        bar:SetValue(time)
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", bar:GetWidth() * time / maxTradeMinutes, 0)
+        label:SetText(time .. "m")
+        local r, g = time >= 30 and 0 or 1, time >= 30 and 1 or 0
+        bar:SetStatusBarColor(r, g, 0)
+        label:SetTextColor(r, g, 0)
+        if changed and bt.hover:IsShown() then
+            bt:GetScript("OnEnter")(bt)
+        end
+        bt:Show()
+    end
+
+    local overflow = f:CreateFontString()
+    overflow:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
+    overflow:SetTextColor(1, 0.82, 0)
+    overflow:SetText("......")
+    overflow:Hide()
+
+    local notItem = f:CreateFontString()
+    notItem:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
+    notItem:SetPoint("TOP", f, "TOP", 0, -30)
+    notItem:SetWidth(f:GetWidth() - 20)
+    notItem:SetText(L["背包里没有可交易的装备。"])
+    notItem:SetTextColor(1, 0, 0)
+    notItem:Hide()
+
+    function BG.RefreshItemGuoQiLayout()
+        if not f:IsVisible() then return end
+        UpdateFrameSize()
+        local buttons, items = f.buttons, f.tbl
+        local count = math.min(#items, maxButton)
+        for i = #buttons, count + 1, -1 do
+            local bt = buttons[i]
+            if bt.hover:IsShown() then bt:GetScript("OnLeave")(bt) end
+            bt.pendingFilter, bt.filterLink, bt.link = nil, nil, nil
+            bt:Hide()
+            buttons[i] = nil
+        end
+        for i = 1, count do
+            local bt = buttonPool[i] or CreateButton(i)
+            buttons[i] = bt
+            UpdateButton(bt, items[i])
+        end
+        notItem:SetShown(#items == 0)
+        overflow:SetShown(#items > count)
+        if #items > count then
+            overflow:ClearAllPoints()
+            overflow:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -30 - count * 20)
         end
     end
 
     function BG.UpdateItemGuoQiFrame()
         UpdateTime()
-        if not BG.itemGuoQiFrame:IsVisible() then return end
-        UpdateFrameSize()
-        for i, v in ipairs(BG.itemGuoQiFrame.buttons) do
-            v:Hide()
-        end
-        wipe(BG.itemGuoQiFrame.buttons)
-        if notItem then
-            notItem:Hide()
-        end
-        for ii, vv in ipairs(BG.itemGuoQiFrame.tbl) do
-            if ii > maxButton then
-                local lastbt = BG.itemGuoQiFrame.buttons[ii - 1]
-                local t = lastbt:CreateFontString()
-                t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
-                t:SetPoint("TOPLEFT", lastbt, "BOTTOMLEFT", 0, 0)
-                t:SetJustifyH("LEFT")
-                t:SetTextColor(1, 0.82, 0)
-                t:SetText("......")
-                return
-            end
-            CreateButton(ii, vv)
-
-            --[[   local link, itemID, time, b, i = vv.link, vv.itemID, vv.time, vv.b, vv.i
-
-            local f = CreateFrame("Frame", nil, BG.itemGuoQiFrame, "BackdropTemplate")
-            f:SetSize(BG.itemGuoQiFrame:GetWidth() - 4, 20)
-            if ii == 1 then
-                f:SetPoint("TOPRIGHT", BG.itemGuoQiFrame, "TOPRIGHT", -2, -30)
-            else
-                f:SetPoint("TOPRIGHT", BG.itemGuoQiFrame.buttons[ii - 1], "BOTTOMRIGHT", 0, 0)
-            end
-            f:EnableMouse(true)
-            f:Show()
-            f.link = link
-            f.itemID = itemID
-            f.time = time
-            f.b = b
-            f.i = i
-            tinsert(BG.itemGuoQiFrame.buttons, f)
-            BG.UpdateFilter(f, link)
-
-            local tex = f:CreateTexture(nil, "BACKGROUND")
-            tex:SetAllPoints()
-            if ii % 2 == 0 then
-                tex:SetColorTexture(.5, .5, .5, .15)
-            else
-                tex:SetColorTexture(0, 0, 0, .25)
-            end
-
-            local ds = f:CreateTexture()
-            ds:SetAllPoints()
-            ds:SetColorTexture(.5, .5, .5, .5)
-            ds:Hide()
-
-            f:SetScript("OnMouseDown", function(self, button)
-                if IsShiftKeyDown() then
-                    BG.PlaySound(1)
-                    BG.InsertLink(link)
-                end
-            end)
-            f:SetScript("OnEnter", function(self)
-                ds:Show()
-                GameTooltip:SetOwner(self, "ANCHOR_LEFT", 0, 0)
-                GameTooltip:ClearLines()
-                GameTooltip:SetBagItem(b, i)
-                BG.Show_AllHighlight(link, "outtime")
-                BG.SetHistoryMoney(itemID)
-            end)
-            f:SetScript("OnLeave", function()
-                ds:Hide()
-                GameTooltip:Hide()
-                BG.Hide_AllHighlight()
-                BG.HideHistoryMoney()
-            end)
-
-            local icon = f:CreateTexture(nil, 'ARTWORK')
-            icon:SetPoint('LEFT', 1, 0)
-            icon:SetSize(16, 16)
-            icon:SetTexture(select(5, GetItemInfoInstant(link)))
-
-            local t = f:CreateFontString()
-            t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
-            t:SetPoint("LEFT", 18, 0)
-            t:SetJustifyH("LEFT")
-            t:SetText(link:gsub("%[", ""):gsub("%]", ""))
-            t:SetWidth(90)
-            t:SetWordWrap(false)
-
-            local sb = CreateFrame("StatusBar", nil, f)
-            sb:SetPoint("LEFT", t, "RIGHT", 2, 0)
-            sb:SetSize(55, 15)
-            sb:SetMinMaxValues(0, 120)
-            sb:SetValue(time)
-            sb:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
-            if time >= 30 then
-                sb:SetStatusBarColor(0, 1, 0)
-            else
-                sb:SetStatusBarColor(1, 0, 0)
-            end
-
-            local t = sb:CreateFontString()
-            t:SetFont(BIAOGE_TEXT_FONT, 12, "OUTLINE")
-            t:SetPoint("LEFT", sb:GetWidth() * time / 120, 0)
-            t:SetText(time .. "m")
-            if time >= 30 then
-                t:SetTextColor(0, 1, 0)
-            else
-                t:SetTextColor(1, 0, 0)
-            end ]]
-        end
-        if #BG.itemGuoQiFrame.tbl == 0 then
-            local t = BG.itemGuoQiFrame:CreateFontString()
-            t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
-            t:SetPoint("TOP", f, "TOP", 0, -30)
-            t:SetWidth(BG.itemGuoQiFrame:GetWidth() - 20)
-            t:SetText(L["背包里没有可交易的装备。"])
-            t:SetTextColor(1, 0, 0)
-            notItem = t
-        end
+        BG.RefreshItemGuoQiLayout()
     end
 
     C_Timer.NewTicker(30, function()

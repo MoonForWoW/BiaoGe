@@ -56,25 +56,18 @@ do
     function BG.GetTooltipTextLeftAll(itemID)
         BG.Tooltip_SetItemByID(itemID)
         local tbl = {}
-        local ii = 2
-        if BG.IsRetail and not itemAttributeCache[itemID] then
-            itemAttributeCache[itemID] = {}
-            for ii = 2, BiaoGeTooltip:NumLines() do
-                local leftText = _G["BiaoGeTooltipTextLeft" .. ii]
-                local text = leftText:GetText()
-                if text and text ~= "" then
+        local stats = BG.IsRetail and not itemAttributeCache[itemID] and {}
+        for ii = 2, BiaoGeTooltip:NumLines() do
+            local leftText = _G["BiaoGeTooltipTextLeft" .. ii]
+            local text = leftText and leftText:GetText()
+            if text and text ~= "" then
+                if stats then
                     for name, ab in pairs(attribute) do
                         if text:find(ab) then
-                            itemAttributeCache[itemID][name] = true
+                            stats[name] = true
                         end
                     end
                 end
-            end
-        end
-        while _G["BiaoGeTooltipTextLeft" .. ii] do
-            local leftText = _G["BiaoGeTooltipTextLeft" .. ii]
-            local text = leftText:GetText()
-            if text and text ~= "" then
                 text = text:gsub("每5秒恢复%d+点法力值", "每5秒回复%d+点法力值")
                 if not text:find(WARDROBE_SETS) and
                     not text:find(ITEM_SOCKET_BONUS) and
@@ -84,8 +77,8 @@ do
                     tinsert(tbl, text)
                 end
             end
-            ii = ii + 1
         end
+        if stats and #tbl > 0 then itemAttributeCache[itemID] = stats end
         return table.concat(tbl, "\n")
     end
 
@@ -236,68 +229,114 @@ do
         end
     end
 
-    local function FilterItem(bt, link)
-        link = link or bt:GetText()
-        local itemID, _, _, EquipLoc, _, typeID, subclassID = GetItemInfoInstant(link)
-        local num = db.chooseID
+    -- 同一链接共享提示文本。修改方案后仅重新计算透明度。
+    local filterCache, pageVersion = {}, {}
+    local version, cacheSize = 1, 0
 
-        if itemID and num then
-            if BG.FilterAll(link, typeID, EquipLoc, subclassID) then
-                bt:SetAlpha(alpha_ban)
-                return
-            end
+    local function GetFilterAlpha(entry, link)
+        if not db.chooseID then return alpha_yes end
+        if entry.version == version then return entry.alpha end
+        local itemID, _, _, equipLoc, _, typeID, subclassID = GetItemInfoInstant(link)
+        if not itemID or not typeID then return alpha_yes end
+        local text = entry.text
+        if typeID ~= 9 and not text then
+            text = BG.GetTooltipTextLeftAll(link)
+            if text ~= "" then entry.text = text end
         end
-        bt:SetAlpha(alpha_yes)
+        local alpha = BG.FilterAll(link, typeID, equipLoc, subclassID, text) and alpha_ban or alpha_yes
+        if text == "" then return alpha end
+        entry.alpha = alpha
+        entry.version = version
+        return entry.alpha
     end
 
     function BG.UpdateFilter(bt, link)
-        local link = link or bt:GetText()
-        local function IsCurrentItem()
-            return not bt.filterLinkIdentity or bt.filterLink == link
-        end
-        local itemID = GetItemID(link)
-        local num = db.chooseID
-        if not (link:find("item:") and itemID and num) then
-            if IsCurrentItem() then
-                bt:SetAlpha(alpha_yes)
-            end
+        link = link or bt:GetText()
+        if bt.filterLinkIdentity and bt.filterLink ~= link then return end
+        bt.pendingFilter = nil
+        if not db.chooseID or not link or link == "" or not GetItemID(link) then
+            if bt:GetAlpha() ~= alpha_yes then bt:SetAlpha(alpha_yes) end
             return
         end
-        BG.OnItemLoad(link or itemID):ContinueOnItemLoad(function()
-            if not IsCurrentItem() then return end
-            FilterItem(bt, link)
-        end)
-    end
 
-    function BG.UpdateAllFilter()
-        local FB = BG.FB1
-        for b = 1, Maxb[FB] do -- 当前表格
-            for i = 1, BG.GetMaxi(FB, b) do
-                local bt = BG.Frame[FB]["boss" .. b]["zhuangbei" .. i]
-                if bt then
-                    BG.UpdateFilter(bt)
-                end
-            end
+        local entry = filterCache[link]
+        if entry and not entry.waiting then
+            bt:SetAlpha(GetFilterAlpha(entry, link))
+            return
         end
-        for b = 1, Maxb[FB] do -- 历史表格
-            for i = 1, BG.GetMaxi(FB, b) do
-                local bt = BG.HistoryFrame[FB]["boss" .. b]["zhuangbei" .. i]
-                if bt then
-                    BG.UpdateFilter(bt)
-                end
-            end
+
+        -- 多个格子同时等待同一物品时只创建一个 Item 和回调。
+        if entry then
+            entry.waiting[bt] = true
+            bt.pendingFilter = entry
+            return
         end
-        for n = 1, HopeMaxn[FB] do -- 心愿清单
-            for b = 1, HopeMaxb[FB] do
-                for i = 1, HopeMaxi do
-                    local bt = BG.HopeFrame[FB]["nandu" .. n]["boss" .. b]["zhuangbei" .. i]
-                    if bt then
-                        BG.UpdateFilter(bt)
+        if cacheSize >= 1024 then
+            wipe(filterCache)
+            cacheSize = 0
+        end
+        cacheSize = cacheSize + 1
+        entry = { waiting = { [bt] = true } }
+        filterCache[link] = entry
+        bt.pendingFilter = entry
+        BG.OnItemLoad(link):ContinueOnItemLoad(function()
+            local waiting = entry.waiting
+            entry.waiting = nil
+            local alpha = GetFilterAlpha(entry, link)
+            for button in pairs(waiting) do
+                if button.pendingFilter == entry then
+                    button.pendingFilter = nil
+                    if not button.filterLinkIdentity or button.filterLink == link then
+                        button:SetAlpha(alpha)
                     end
                 end
             end
+        end)
+    end
+
+    -- 单格内容变化时已有 UpdateFilter，整页仅在首次显示或方案变化后刷新。
+    function BG.RefreshPageFilter(page)
+        local FB = BG.FB1
+        if not page or pageVersion[page] == version then return end
+        if page == BG.HopeFrame[FB] then
+            for n = 1, HopeMaxn[FB] do
+                local difficulty = page["nandu" .. n]
+                for b = 1, HopeMaxb[FB] do
+                    local boss = difficulty["boss" .. b]
+                    for i = 1, HopeMaxi do
+                        local bt = boss["zhuangbei" .. i]
+                        if bt then BG.UpdateFilter(bt) end
+                    end
+                end
+            end
+        elseif page == BG.ItemLibMainFrame.Hope then
+            for _, bt in pairs(page) do
+                if type(bt) == "table" and bt.EquipLoc then
+                    BG.UpdateFilter(bt)
+                end
+            end
+        else
+            for b = 1, Maxb[FB] do
+                local boss = page["boss" .. b]
+                for i = 1, BG.GetMaxi(FB, b) do
+                    local bt = boss["zhuangbei" .. i]
+                    if bt then BG.UpdateFilter(bt) end
+                end
+            end
         end
-        if BG.ZhuangbeiList then
+        pageVersion[page] = version
+    end
+
+    function BG.UpdateAllFilter(settingsChanged)
+        if settingsChanged then version = version + 1 end
+        local FB = BG.FB1
+        if BG.FBMainFrame:IsVisible() then BG.RefreshPageFilter(BG.Frame[FB]) end
+        if BG.HistoryMainFrame:IsVisible() then BG.RefreshPageFilter(BG.HistoryFrame[FB]) end
+        if BG.HopeMainFrame:IsVisible() then BG.RefreshPageFilter(BG.HopeFrame[FB]) end
+        if BG.ItemLibMainFrame:IsVisible() then BG.RefreshPageFilter(BG.ItemLibMainFrame.Hope) end
+        BG.FilterClassItemMainFrame.AddFrame:Hide()
+        if not settingsChanged then return end
+        if BG.ZhuangbeiList and BG.FrameZhuangbeiList:IsVisible() then
             local i = 1
             while BG.ZhuangbeiList["button" .. i] do
                 local bt = BG.ZhuangbeiList["button" .. i]
@@ -318,13 +357,6 @@ do
             end
         end
 
-        for k, bt in pairs(BG.ItemLibMainFrame.Hope) do
-            if type(bt) == "table" and bt.EquipLoc then
-                BG.UpdateFilter(bt)
-            end
-        end
-
-        BG.FilterClassItemMainFrame.AddFrame:Hide()
         if not BG.ItemLibMainFrame:IsVisible() then
             BG.itemLibNeedUpdate = true
         end

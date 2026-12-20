@@ -187,12 +187,12 @@ do
                 { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 12, 9, })
         end
         if BG.IsForever then
-            AddDB("UBRSforever", mainFrameWidth, 810, 3, 7, { 0, 5, 6 }, nil, nil,
-                { 6, 6, 6, 6, 6, 33, 10, })
-            AddDB("BDforever", mainFrameWidth, 810, 3, 10, { 0, 5, 9 }, nil, nil,
-                { 6, 6, 6, 6, 6, 6, 6, 6, 12, 10, })
-            AddDB("HSforever", mainFrameWidth, 870, 3, 15, { 0, 7, 13 }, nil, nil,
-                { 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 14, 5, }, nil)
+            AddDB("UBRSforever", mainFrameWidth, 810, 3, 7, { 0, 5, 7 }, nil, nil,
+                { 6, 6, 6, 6, 6, 27, 5, })
+            AddDB("BDforever", mainFrameWidth, 810, 3, 11, { 0, 7, 11 }, nil, nil,
+                { 3, 3, 4, 4, 4, 5, 5, 6, 6, 13, 5, })
+            AddDB("HSforever", mainFrameWidth, 810, 3, 15, { 0, 7, 13 }, nil, nil,
+                { 4, 4, 4, 4, 4, 4, 4, 5, 5, 4, 4, 5, 6, 11, 5, }, nil)
             AddDB("OLforever", mainFrameWidth, 810, 2, 3, { 0, 3, }, nil, nil,
                 { 10, 10, 10, }, nil)
         end
@@ -388,7 +388,7 @@ do
             for _, info in ipairs(BG.FBfromBossPosition.UBRSforever) do
                 info.localName = L["黑石塔上层"]
             end
-            AddDB("BDforever", 3052, "P1", 10, nil, p1, nil, L['深穴'])
+            AddDB("BDforever", 3052, "P1", 10, 3, p1, nil, L['深穴'])
             AddDB("HSforever", 2981, "P1", 20, nil, p1, nil, L['海加尔峰'])
             AddDB("OLforever", 249, "P1", 40, nil, p1, nil)
         end
@@ -1340,7 +1340,7 @@ BG.Init(function()
     end
 
     -- 修正数据
-    local function Fix(FB, insertAt)
+    local function Fix(FB, insertAt, shiftTrades)
         local last = ns.Maxb[FB] + 2 -- 最后一格：总览
 
         local function Shift(record, lastBoss)
@@ -1348,6 +1348,13 @@ BG.Init(function()
                 record["boss" .. b] = BG.Copy(record["boss" .. (b - 1)] or {})
             end
             record["boss" .. insertAt] = {}
+            if shiftTrades and not lastBoss then
+                for _, group in ipairs(record.tradeTbl or {}) do
+                    for _, entry in ipairs(group) do
+                        if entry.b and entry.b >= insertAt then entry.b = entry.b + 1 end
+                    end
+                end
+            end
         end
 
         Shift(BiaoGe[FB])
@@ -1368,74 +1375,100 @@ BG.Init(function()
             end
         end
     end
-    if BG.IsRetail then
-        if not BiaoGe.options.SearchHistory['VS' .. 260619] then
-            BiaoGe.options.SearchHistory['VS' .. 260619] = true
-            Fix("VS", 10)
-        end
-        if not BiaoGe.options.SearchHistory['VA' .. 261001] then
-            BiaoGe.options.SearchHistory['VA' .. 261001] = true
-            Fix("VA", 9)
-        end
-        if not BiaoGe.options.SearchHistory['VA' .. 261015] then
-            Fix("VA", 10)
-            BiaoGe.options.SearchHistory['VA' .. 261015] = true
-        end
-    elseif BG.IsTitan then
-        local flags = BiaoGe.options.SearchHistory
-        local shiftBosses = not flags['KZtitan' .. 261210]
-        if shiftBosses then
-            Fix("KZtitan", 2)
-            flags['KZtitan' .. 261210] = true
-        end
-        if not flags.KZtitanOverflow261210 then
-            local FB = "KZtitan"
-            local miscBoss = ns.Maxb[FB] - 1
-            -- 插入黯血王子后，各首领原有的行数（新首领没有旧行）。
-            local oldRows = { 4, 0, 4, 4, 4, 5, 4, 4, 4, 4, 5, 4, 4, 6, 6 }
-            local function MoveOverflow(record)
-                local misc = record["boss" .. miscBoss] or {}
-                record["boss" .. miscBoss] = misc
-                local occupied = {}
-                for key, value in pairs(misc) do
-                    local row = type(key) == "string" and key:match("(%d+)$")
-                    if row and value ~= "" and value ~= false then occupied[tonumber(row)] = true end
-                end
-                local dest, capacity = 1, BG.GetMaxi(FB, miscBoss)
-                for _, group in ipairs(record.tradeTbl or {}) do
-                    for _, entry in ipairs(group) do
-                        if shiftBosses and entry.b and entry.b >= 2 then entry.b = entry.b + 1 end
-                    end
-                end
-                for b, oldMax in ipairs(oldRows) do
-                    local boss = record["boss" .. b]
-                    for i = BG.GetMaxi(FB, b) + 1, oldMax do
-                        local item = boss and boss["zhuangbei" .. i]
-                        if item and item ~= "" then
-                            while occupied[dest] do dest = dest + 1 end
-                            if dest > capacity then return end
-                            for key, value in pairs(boss) do
-                                local field, row
-                                if type(key) == "string" then field, row = key:match("^(.-)(%d+)$") end
-                                if tonumber(row) == i then
-                                    misc[field .. dest] = value
-                                    boss[key] = nil
-                                end
-                            end
-                            for _, group in ipairs(record.tradeTbl or {}) do
-                                for _, entry in ipairs(group) do
-                                    if entry.b == b and entry.i == i and entry.link == item then
-                                        entry.b, entry.i = miscBoss, dest
-                                    end
-                                end
-                            end
-                            dest = dest + 1
+
+    -- 缩减格子时，在一次性迁移标记内调用。若新增了首领，先用 Fix 调整编号。
+    -- oldRows 按调整后的编号填写旧行数，只需列出缩减的首领和杂项。
+    local function MigrateRows(FB, oldRows)
+        local misc = ns.Maxb[FB] - 1
+        local function MoveOverflow(record)
+            local occupied = {}
+            for b = 1, misc do
+                if oldRows[b] or b == misc then
+                    occupied[b] = {}
+                    for key, value in pairs(record["boss" .. b] or {}) do
+                        local row = type(key) == "string" and key:match("(%d+)$")
+                        if row and value ~= "" and value ~= false then
+                            occupied[b][tonumber(row)] = true
                         end
                     end
                 end
             end
-            MoveOverflow(BiaoGe[FB])
-            for _, history in pairs(BiaoGe.History[FB]) do MoveOverflow(history) end
+            local function FindEmpty(b)
+                for i = 1, BG.GetMaxi(FB, b) do
+                    if not occupied[b][i] then return i end
+                end
+            end
+            for b = 1, misc do
+                local boss = record["boss" .. b]
+                for i = BG.GetMaxi(FB, b) + 1, oldRows[b] or 0 do
+                    if occupied[b][i] then
+                        -- 优先补本首领的空行，再放杂项。都满时保留原行。
+                        local target, dest = b, FindEmpty(b)
+                        if not dest then target, dest = misc, FindEmpty(misc) end
+                        if dest then
+                            local to = record["boss" .. target] or {}
+                            record["boss" .. target] = to
+                            local fields = {}
+                            for key, value in pairs(boss) do
+                                if type(key) == "string" then
+                                    local field, row = key:match("^(.-)(%d+)$")
+                                    if tonumber(row) == i then
+                                        fields[field] = value
+                                        boss[key] = nil
+                                    end
+                                end
+                            end
+                            for field, value in pairs(fields) do to[field .. dest] = value end
+                            occupied[target][dest] = true
+                            for _, group in ipairs(record.tradeTbl or {}) do
+                                for _, entry in ipairs(group) do
+                                    if entry.b == b and entry.i == i then
+                                        entry.b, entry.i = target, dest
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        MoveOverflow(BiaoGe[FB])
+        for _, history in pairs(BiaoGe.History[FB]) do MoveOverflow(history) end
+    end
+
+    local flags = BiaoGe.options.SearchHistory
+    if BG.IsRetail then
+        if not flags['VS' .. 260619] then
+            flags['VS' .. 260619] = true
+            Fix("VS", 10)
+        end
+        if not flags['VA' .. 261001] then
+            flags['VA' .. 261001] = true
+            Fix("VA", 9)
+        end
+        if not flags['VA' .. 261015] then
+            Fix("VA", 10)
+            flags['VA' .. 261015] = true
+        end
+    elseif BG.IsForever then
+        if not flags.BDforever261217 then
+            Fix("BDforever", 9, true)
+            flags.BDforever261217 = true
+        end
+        if not flags.ForeverOverflow261220 then
+            MigrateRows("UBRSforever", { [6] = 33 })
+            MigrateRows("BDforever", { 6, 6, 6, 6, 6, 6, 6 })
+            MigrateRows("HSforever", { [5] = 5, [6] = 5, [7] = 5, [10] = 5, [11] = 5, [14] = 14 })
+            flags.ForeverOverflow261220 = true
+        end
+    elseif BG.IsTitan then
+        if not flags.KZtitan261210 then
+            Fix("KZtitan", 2, not flags.KZtitanOverflow261210)
+            flags.KZtitan261210 = true
+        end
+        if not flags.KZtitanOverflow261210 then
+            -- 插入黯血王子后，新首领没有旧行。
+            MigrateRows("KZtitan", { 4, 0, 4, 4, 4, 5, 4, 4, 4, 4, 5, 4, 4, 6, 6 })
             flags.KZtitanOverflow261210 = true
         end
     end

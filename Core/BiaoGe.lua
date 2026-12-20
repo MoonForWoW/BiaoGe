@@ -306,6 +306,7 @@ BG.Init(function()
                     BG["Frame" .. FB]:Hide()
                 end
                 BG["Frame" .. FB]:Show()
+                BG.RefreshPageFilter(BG.Frame[FB])
                 BiaoGe.lastFrame = "FB"
 
                 BG.HistoryMainFrame:Hide()
@@ -365,6 +366,7 @@ BG.Init(function()
                     BG["HopeFrame" .. FB]:Hide()
                 end
                 BG["HopeFrame" .. FB]:Show()
+                BG.RefreshPageFilter(BG.HopeFrame[FB])
                 -- BG.HopePlanMainFrame:Hide()
                 BiaoGe.lastFrame = "Hope"
 
@@ -416,6 +418,7 @@ BG.Init(function()
                 local FB = BG.FB1
                 BG.FrameHide(0)
                 BiaoGe.lastFrame = "ItemLib"
+                BG.RefreshPageFilter(self.Hope)
 
                 BG.HistoryMainFrame:Hide()
 
@@ -813,6 +816,7 @@ BG.Init(function()
                     BG["HistoryFrame" .. FB]:Hide()
                 end
                 BG["HistoryFrame" .. FB]:Show()
+                BG.RefreshPageFilter(BG.HistoryFrame[FB])
                 BG.FBMainFrame:Hide()
                 BG.Title:Hide()
                 BG.VerText:Hide()
@@ -1346,7 +1350,7 @@ BG.Init(function()
             BG.UpdateMoLingButton()
             BG.UpdateBiaoGeAllIsHaved()
             BG.UpdateAuctionLogFrame()
-            BG.UpdateItemGuoQiFrame()
+            BG.RefreshItemGuoQiLayout()
             if BG.UpdateAchievementFrame then
                 BG.UpdateAchievementFrame()
             end

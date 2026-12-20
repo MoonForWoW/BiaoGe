@@ -910,6 +910,7 @@ BG.Init(function()
             edit:SetSize(100, 20)
             edit:SetPoint("LEFT", t, "RIGHT", 10, 0)
             edit:SetAutoFocus(false)
+            BG.SetEditStickyFocus(edit)
             if isNum then
                 edit:SetNumeric(true)
             end
@@ -1594,6 +1595,7 @@ BG.Init(function()
                 child:SetFont(BIAOGE_TEXT_FONT, 13, "OUTLINE")
                 child:SetMultiLine(true)
                 child:SetAutoFocus(false)
+                BG.SetEditStickyFocus(child)
                 child:EnableMouse(true)
                 bt.child = child
                 scroll:SetScrollChild(child)

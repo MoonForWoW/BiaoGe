@@ -252,7 +252,8 @@ do
         { name = L["阿梅斯拉克斯"], color = "8A2BE2" }, -- 神秘蛛魔：紫罗兰色
         { name = L["德利纳尔·歌木"], color = "2E8B57" }, -- 林地德鲁伊：海洋绿
         { name = L["拉弗斯与达莉莎"], color = "FF8C00" }, -- 双人战与爆炸物：橙色
-        { name = L["索尼娅·暗影之谷"], color = "FF6347" }, -- 最终首领与黑暗意象：珊瑚红
+        { name = L["索尼娅·暗影之谷"], color = "FF6347" },
+        { name = L["翁布里诺斯"], color = "ADFF2F" }, -- 隐藏首领
     }
     Addother(boss)
     AddDB("BDforever", boss)

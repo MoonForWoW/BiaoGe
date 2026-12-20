@@ -1411,7 +1411,7 @@ BG.Init(function()
             end
             -- 保存
             do
-                function OnClick(self)
+                local function OnClick(self)
                     if not BG.EndPJ.new.buttonsave:IsEnabled() then return end
 
                     local new = BG.EndPJ.new

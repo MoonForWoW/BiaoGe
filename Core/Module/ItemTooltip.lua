@@ -295,21 +295,29 @@ INVTYPE_WEAPON = 16, 17,
         end
         return GameTooltip
     end
+
+    -- 多次悬停共用一组提示框，只显示最后一次请求的装备。
+    local requestID = 0
     local function ShowTooltipOnItemLoad(exItemID, ids, point, title)
-        local tooltip = GetTooltip(point)
-        tooltip.BiaoGeItemID = exItemID
-        local i = 0
-        for _, itemID in pairs(ids) do
-            BG.OnItemLoad(itemID):ContinueOnItemLoad(function()
-                i = i + 1
-                if i >= #ids and tooltip.BiaoGeItemID == exItemID then
-                    ShowTooltip(tooltip, ids, point, title)
-                end
-            end)
+        local currentRequest = requestID
+        local owner = GameTooltip:GetOwner()
+        local remaining = #ids
+        local function OnLoaded()
+            remaining = remaining - 1
+            if remaining ~= 0 or currentRequest ~= requestID then return end
+            if not GameTooltip:IsVisible() or GameTooltip:GetOwner() ~= owner then return end
+            local _, link = GameTooltip:GetItem()
+            if issecretvalue and issecretvalue(link) then return end
+            if GetItemID(link) ~= exItemID then return end
+            ShowTooltip(GetTooltip(point), ids, point, title)
+        end
+        for _, itemID in ipairs(ids) do
+            BG.OnItemLoad(itemID):ContinueOnItemLoad(OnLoaded)
         end
     end
 
     function BG.SetZUGSetTooltip(exItemID, point)
+        requestID = requestID + 1
         if itemSets[exItemID] then
             ShowTooltipOnItemLoad(exItemID, itemSets[exItemID], point, L['|cff808080套装里的其他装备|r\n'])
             return

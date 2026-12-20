@@ -171,6 +171,7 @@ if BG.IsForever then
             { "德利纳尔·歌木", "德萊納‧歌木", "Del'lynar Songwood" },
             { "拉弗斯与达莉莎", "拉弗斯和妲莉莎", "Ravus and Darlissa" },
             { "索尼娅·暗影之谷", "宋雅‧暗聖", "Sonya Darkhallow" },
+            { "翁布里诺斯", "翁布里諾斯", "Umbrinoth" },
         },
         HSforever = {
             { "班达拉尔", "邦達拉爾", "Bandalar" },
@@ -204,6 +205,7 @@ if BG.IsForever then
         { 3487, },
         { 3485, },
         { 3490, },
+        { 3488, },
     }
     BG.Loot.encounterID.HSforever = {
         { 3337, },
