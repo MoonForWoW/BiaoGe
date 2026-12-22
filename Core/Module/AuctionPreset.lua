@@ -163,9 +163,9 @@ BG.Init(function()
             mainFrame.frame = f
             local first = true
             mainFrame:HookScript("OnShow", function(self)
+                self:UpdateFilteFrame()
                 BG.After(first and 0.2 or 0, function()
                     mainFrame:UpdateAllFrame()
-                    mainFrame:UpdateFilteFrame()
                 end)
                 first = nil
             end)
@@ -890,8 +890,8 @@ BG.Init(function()
         end
 
         hooksecurefunc(BG, "ClickFBbutton", function(FB)
-            mainFrame:UpdateAllFrame()
             mainFrame:UpdateFilteFrame()
+            mainFrame:UpdateAllFrame()
         end)
     end
 
@@ -1210,18 +1210,23 @@ BG.Init(function()
             local function OnLeave(self)
                 GameTooltip:Hide()
             end
+            local textWidths = {}
             function CreateCheckButton(FB, key, key2, text, parent, onlyChoose)
                 local bt = CreateFrame("CheckButton", nil, parent, "ChatConfigCheckButtonTemplate")
                 bt:SetSize(30, 30)
                 bt.Text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
                 bt.Text:SetText(text)
-                if bt.Text:GetUnboundedStringWidth() > WIDTH then
+                local width = textWidths[text]
+                if not width then
+                    width = bt.Text:GetUnboundedStringWidth()
+                    if text and width > 0 then textWidths[text] = width end
+                end
+                if width > WIDTH then
                     bt.Text:SetWidth(WIDTH)
                     bt.Text:SetWordWrap(false)
                 end
-                bt.width = bt.Text:GetWidth()
-                parent.width = parent.width + bt.Text:GetUnboundedStringWidth()
-                bt:SetHitRectInsets(0, -bt.Text:GetWidth(), 0, 0)
+                bt.width = math.min(width, WIDTH)
+                bt:SetHitRectInsets(0, -bt.width, 0, 0)
                 if #parent.buttons == 0 then
                     bt:SetPoint("TOPLEFT", 5, -5)
                 else
@@ -1487,30 +1492,41 @@ BG.Init(function()
             })
         end
 
+        -- 登录时保留各副本的筛选默认值，切换页面时不重置已取消的选项。
         for _, FB in ipairs(BG.FBtable) do
-            mainFrame[FB] = CreateFrame("Frame", nil, mainFrame)
-            mainFrame[FB]:Hide()
-            mainFrame[FB].fitleFrames = {}
+            local preset = BiaoGe.auctionPreset[FB]
+            for _, v in ipairs(tbl) do
+                local values = preset[v.key] or {}
+                preset[v.key] = values
+                if not v.edit and not v.onlyChoose then
+                    for _, option in ipairs(v.tbl(FB)) do
+                        values[option.key] = values[option.key] or 1
+                    end
+                end
+            end
         end
+
         local function CreateUI(FB)
-            for i, v in ipairs(tbl) do
-                local f = CreateFrame("Frame", nil, mainFrame[FB], "BackdropTemplate")
+            local panel = CreateFrame("Frame", nil, mainFrame)
+            panel:Hide()
+            local previous
+            for _, v in ipairs(tbl) do
+                local f = CreateFrame("Frame", nil, panel, "BackdropTemplate")
                 f:SetBackdrop({
                     edgeFile = "Interface/ChatFrame/ChatFrameBackground",
                     edgeSize = 1,
                 })
                 f:SetBackdropBorderColor(1, 1, 1, .1)
                 f:SetSize(MAXWIDTH, 30)
-                if i == 1 then
+                if not previous then
                     f:SetPoint("TOPLEFT", mainFrame.frame, "TOPRIGHT", 110, 0)
                 else
-                    f:SetPoint("TOPLEFT", mainFrame[FB].fitleFrames[i - 1], "BOTTOMLEFT", 0, -5)
+                    f:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -5)
                 end
-                f.width = 0
+                previous = f
                 f.line = 1
                 f.lastStart = 1
                 f.buttons = {}
-                tinsert(mainFrame[FB].fitleFrames, f)
 
                 local t = f:CreateFontString()
                 t:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
@@ -1519,16 +1535,10 @@ BG.Init(function()
                 t:SetText(v.name)
                 t:SetJustifyH("RIGHT")
 
-                for ii, vv in ipairs(v.tbl(FB)) do
-                    BiaoGe.auctionPreset[FB][v.key] = BiaoGe.auctionPreset[FB][v.key] or {}
+                for _, vv in ipairs(v.tbl(FB)) do
                     if vv.edit then
                         CreateEdit(FB, v.key, vv.key, vv.setNumeric, f)
                     else
-                        if not v.onlyChoose then
-                            BiaoGe.auctionPreset[FB][v.key][vv.key] = BiaoGe.auctionPreset[FB][v.key][vv.key] or 1
-                        end
-                        -- f.key2=f.key2 or {}
-                        -- f.key2[]
                         CreateCheckButton(FB, v.key, vv.key, vv.name, f, v.onlyChoose)
                     end
                 end
@@ -1536,16 +1546,18 @@ BG.Init(function()
                     CreateSetAllCheckButton(FB, f, v.key)
                 end
             end
-        end
-        for _, FB in ipairs(BG.FBtable) do
-            CreateUI(FB)
+            return panel
         end
 
+        local panels, current = {}, nil
         function mainFrame:UpdateFilteFrame()
-            for _, FB in ipairs(BG.FBtable) do
-                mainFrame[FB]:Hide()
-            end
-            mainFrame[BG.FB1]:Show()
+            if not self:IsVisible() then return end
+            local FB = BG.FB1
+            if current and current == panels[FB] then return end
+            if current then current:Hide() end
+            panels[FB] = panels[FB] or CreateUI(FB)
+            current = panels[FB]
+            current:Show()
         end
     end
 

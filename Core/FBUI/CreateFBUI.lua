@@ -61,6 +61,13 @@ function BG.CreateFBScrollFrame(frameName, FB, bossNum)
     end
 end
 
+local function CreateRow(type, FB, t, b, bb, i, ii, scroll)
+    BG[type .. "ZhuangBeiUI"](FB, t, b, bb, i, ii, scroll)
+    BG[type .. "MaiJiaUI"](FB, t, b, bb, i, ii)
+    BG[type .. "JinEUI"](FB, t, b, bb, i, ii)
+    BG[type .. "DiSeUI"](FB, t, b, bb, i, ii)
+end
+
 function BG.CreateFBUI(FB, type)
     if BG[FB .. type .. "IsRoadUI"] then return end
     BG[FB .. type .. "IsRoadUI"] = true
@@ -75,47 +82,9 @@ function BG.CreateFBUI(FB, type)
             end
             local ii = BG.GetMaxi(FB, BossNum(FB, b, t))
             for i = 1, ii do
-                BG[type .. "ZhuangBeiUI"](FB, t, b, bb, i, ii)
-                BG[type .. "MaiJiaUI"](FB, t, b, bb, i, ii)
-                BG[type .. "JinEUI"](FB, t, b, bb, i, ii)
-                BG[type .. "DiSeUI"](FB, t, b, bb, i, ii)
+                CreateRow(type, FB, t, b, bb, i, ii)
             end
-            BG["BossNameUI"](FB, t, b, bb, nil, ii, GetFrameName(type))
-        end
-    end
-
-    -- 对账
-    if type == "FB" then
-        for t = 1, Maxt[FB] do
-            local _, bb = BossNum(FB, 0, t)
-            for b = 1, bb do
-                if BossNum(FB, b, t) > Maxb[FB] + 1 then
-                    break
-                end
-
-                local ii = BG.GetMaxi(FB, BossNum(FB, b, t))
-                for i = 1, ii do
-                    BG.DuiZhangBiaoTiUI(FB, t, b, bb, i, ii)
-                    if BossNum(FB, b, t) <= Maxb[FB] then
-                        BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
-                        BG.DuiZhangMyJinEUI(FB, t, b, bb, i, ii)
-                        BG.DuiZhangOtherJinEUI(FB, t, b, bb, i, ii)
-                        BG.DuiZhangDiSeUI(FB, t, b, bb, i, ii)
-                    end
-                end
-
-                if BossNum(FB, b, t) == Maxb[FB] + 1 then
-                    local ii = 2
-                    for i = 1, ii do
-                        BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
-                        BG.DuiZhangMyJinEUI(FB, t, b, bb, i, ii)
-                        BG.DuiZhangOtherJinEUI(FB, t, b, bb, i, ii)
-                        BG.DuiZhangDiSeUI(FB, t, b, bb, i, ii)
-                    end
-                end
-                BG.BossNameUI(FB, t, b, bb, nil, ii, "DuiZhangFrame")
-                -- BG.DuiZhangBossNameUI(FB, t, b, bb, nil, ii)
-            end
+            BG.BossNameUI(FB, t, b, bb, nil, ii, GetFrameName(type))
         end
     end
 
@@ -125,13 +94,43 @@ function BG.CreateFBUI(FB, type)
         local t, b = BG.GetBossNumInfo(FB, bossNum)
         local ii = BG.GetMaxi(FB, bossNum)
         for i = 1, ii do
-            BG[type .. "ZhuangBeiUI"](FB, t, b, nil, i, ii, BG[GetFrameName(type) .. FB]["scrollFrame" .. bossNum])
-            BG[type .. "MaiJiaUI"](FB, t, b, nil, i, ii)
-            BG[type .. "JinEUI"](FB, t, b, nil, i, ii)
-            BG[type .. "DiSeUI"](FB, t, b, nil, i, ii)
+            CreateRow(type, FB, t, b, nil, i, ii, BG[GetFrameName(type) .. FB]["scrollFrame" .. bossNum])
         end
-        BG["BossNameUI"](FB, t, b, nil, nil, nil, GetFrameName(type))
+        BG.BossNameUI(FB, t, b, nil, nil, nil, GetFrameName(type))
     end
 
     BG[type .. "ZhiChuZongLanGongZiUI"](FB)
+end
+
+-- 对账格子首次使用时从当前账本初始化，之后由主表同步。
+function BG.CreateDuiZhangFrame(FB)
+    local key = "DuiZhangFrame" .. FB
+    if BG[key] then return BG[key] end
+    local panel = CreateFrame("Frame", "BG." .. key, BG.DuiZhangMainFrame)
+    panel:Hide()
+    BG[key] = panel
+    local total = 0
+    for t = 1, Maxt[FB] do
+        local _, bb = BossNum(FB, 0, t)
+        for b = 1, bb do
+            local boss = BossNum(FB, b, t)
+            if boss > Maxb[FB] + 1 then break end
+            local ii = boss == Maxb[FB] + 1 and 2 or BG.GetMaxi(FB, boss)
+            for i = 1, ii do
+                BG.DuiZhangBiaoTiUI(FB, t, b, bb, i, ii)
+                BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
+                BG.DuiZhangMyJinEUI(FB, t, b, bb, i, ii)
+                BG.DuiZhangOtherJinEUI(FB, t, b, bb, i, ii)
+                BG.DuiZhangDiSeUI(FB, t, b, bb, i, ii)
+                if boss < Maxb[FB] then
+                    total = total + (tonumber(BiaoGe[FB]["boss" .. boss]["jine" .. i]) or 0)
+                end
+            end
+            BG.BossNameUI(FB, t, b, bb, nil, ii, "DuiZhangFrame")
+        end
+    end
+    if total ~= 0 then
+        BG.DuiZhangFrame[FB]["boss" .. Maxb[FB] + 1].myjine1:SetText(total)
+    end
+    return panel
 end

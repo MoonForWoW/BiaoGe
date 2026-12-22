@@ -112,7 +112,6 @@ BG.Init2(function()
             mainFrame:EnableMouse(true)
             mainFrame:Hide()
             mainFrame.slots = {}
-            mainFrame.slotTexts = {}
             mainFrame.buttons = {}
             BG.CreateCloseButton(mainFrame)
             mainFrame.CloseButton:HookScript("OnClick", function()
@@ -199,19 +198,6 @@ BG.Init2(function()
         t:SetFont(BIAOGE_TEXT_FONT, 13, "OUTLINE")
         t:SetPoint("BOTTOM", 0, 0)
         bt.levelText = t
-        local f = CreateFrame("Frame", nil, bt.ItemButton, "BackdropTemplate")
-        f:SetBackdrop({
-            edgeFile = "Interface/ChatFrame/ChatFrameBackground",
-            edgeSize = 1,
-        })
-        f:SetBackdropBorderColor(1, 1, 1, .6)
-        f:SetPoint("TOPLEFT", 0, 0)
-        f:SetSize(20, 20)
-        f:Hide()
-        bt.classFrame = f
-        local tex = f:CreateTexture(nil, "BACKGROUND")
-        tex:SetAllPoints()
-        bt.classTex = tex
         local t = bt.ItemButton:CreateFontString()
         t:SetFont(BIAOGE_TEXT_FONT, 12, "OUTLINE")
         t:SetPoint("TOP", 0, -2)
@@ -232,17 +218,13 @@ BG.Init2(function()
         return bt
     end
 
-    for ii, v in ipairs(slots) do
+    for _, v in ipairs(slots) do
         local slotFrame = CreateFrame("Frame", nil, mainFrame.child, "BackdropTemplate")
         slotFrame:SetSize(mainFrameWidth - 100, buttonHeight)
         slotFrame.buttons = {}
         slotFrame.num = 1
         slotFrame.name = v.name
         tinsert(mainFrame.slots, slotFrame)
-
-        for i = 1, 10 do
-            CreateButton(slotFrame, ii, i)
-        end
     end
 
     local function Filter(itemLink)
@@ -256,19 +238,13 @@ BG.Init2(function()
     end
     local function GetButtonIndex(slotIndex)
         local slotFrame = mainFrame.slots[slotIndex]
-        local btIndex = 1
-        while true do
-            local bt = slotFrame.buttons[btIndex]
-            if not bt then
-                bt = CreateButton(slotFrame, slotIndex, btIndex)
-            end
-            if not bt:IsShown() then
-                bt:Show()
-                slotFrame:Show()
-                return bt
-            end
-            btIndex = btIndex + 1
-        end
+        -- num 指向本轮刷新中下一个可复用的按钮。
+        local index = slotFrame.num
+        local bt = slotFrame.buttons[index] or CreateButton(slotFrame, slotIndex, index)
+        slotFrame.num = index + 1
+        bt:Show()
+        if index == 1 then slotFrame:Show() end
+        return bt
     end
     local function GetButtonByEquipLoc(equipLoc, itemLink, itemID, quality)
         if equipLoc and not equipLoc:find("_NON_") then
@@ -318,36 +294,47 @@ BG.Init2(function()
         bt.boeText:SetShown(bt.ItemButton.bindType == 2)
     end
     local function UpdateClassTex(bt)
-        local itemID = bt.ItemButton.itemID
-        if classItems[itemID] then
-            bt.classFrame:Show()
-            bt.classTex:SetTexture(classItems[itemID])
-        else
-            bt.classFrame:Hide()
-            bt.classTex:SetTexture(nil)
+        local icon = classItems[bt.ItemButton.itemID]
+        if not icon then
+            if bt.classFrame then
+                bt.classFrame:Hide()
+                bt.classTex:SetTexture(nil)
+            end
+            return
         end
+        if not bt.classFrame then
+            local f = CreateFrame("Frame", nil, bt.ItemButton, "BackdropTemplate")
+            f:SetBackdrop({
+                edgeFile = "Interface/ChatFrame/ChatFrameBackground",
+                edgeSize = 1,
+            })
+            f:SetBackdropBorderColor(1, 1, 1, .6)
+            f:SetPoint("TOPLEFT", 0, 0)
+            f:SetSize(20, 20)
+            bt.classFrame = f
+            bt.classTex = f:CreateTexture(nil, "BACKGROUND")
+            bt.classTex:SetAllPoints()
+        end
+        bt.classTex:SetTexture(icon)
+        bt.classFrame:Show()
     end
     local function UpdateAllHaveTex()
-        for k, slotFrame in pairs(mainFrame.slots) do
-            for k, bt in pairs(slotFrame.buttons) do
-                if bt:IsVisible() then
-                    UpdateHaveTex(bt)
-                end
+        for _, slotFrame in ipairs(mainFrame.slots) do
+            for i = 1, slotFrame.num - 1 do
+                UpdateHaveTex(slotFrame.buttons[i])
             end
         end
     end
     local function ResetFrame()
         mainFrame.equipLocCount = 0
         mainFrame:Hide()
-        for k, slotFrame in pairs(mainFrame.slots) do
+        for _, slotFrame in ipairs(mainFrame.slots) do
             slotFrame:Hide()
-            for k, bt in pairs(slotFrame.buttons) do
-                bt:Hide()
+            if slotFrame.title then slotFrame.title:Hide() end
+            for i = 1, slotFrame.num - 1 do
+                slotFrame.buttons[i]:Hide()
             end
-        end
-        for i = #mainFrame.slotTexts, 1, -1 do
-            mainFrame.slotTexts[i]:Hide()
-            tremove(mainFrame.slotTexts, i)
+            slotFrame.num = 1
         end
     end
     local function MerchantFrame_UpdateAltCurrency(index, indexOnPage, canAfford)
@@ -548,13 +535,18 @@ BG.Init2(function()
                 slotFrame:ClearAllPoints()
                 slotFrame:SetPoint("TOPLEFT", 5, -buttonHeight * showCount - 5)
 
-                local t = mainFrame:CreateFontString()
-                t:SetFont(BIAOGE_TEXT_FONT, 14, "OUTLINE")
+                local t = slotFrame.title
+                if not t then
+                    t = mainFrame:CreateFontString()
+                    t:SetFont(BIAOGE_TEXT_FONT, 14, "OUTLINE")
+                    t:SetTextColor(1, 1, 1)
+                    t:SetText(slotFrame.name)
+                    t:SetWidth(slotTextWidth)
+                    slotFrame.title = t
+                end
+                t:ClearAllPoints()
                 t:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", 0, -buttonHeight * showCount - 37 - filterHeight)
-                t:SetTextColor(1, 1, 1)
-                t:SetText(slotFrame.name)
-                t:SetWidth(slotTextWidth)
-                tinsert(mainFrame.slotTexts, t)
+                t:Show()
                 showCount = showCount + 1
             end
         end
@@ -565,13 +557,17 @@ BG.Init2(function()
         end
     end
 
+    local refreshID = 0
     function BG.UpdateMerchantFrame(delay, setValue)
+        refreshID = refreshID + 1
         ResetFrame()
         if delay then
+            local request = refreshID
             for index = 1, GetMerchantNumItems() do
                 GetMerchantItemLink(index)
             end
             After(0, function()
+                if request ~= refreshID then return end
                 UpdateMerchantInfo(true)
             end)
         else
@@ -594,14 +590,15 @@ BG.Init2(function()
     f:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
     f:RegisterEvent("PLAYER_MONEY")
     f:RegisterEvent("BAG_UPDATE_DELAYED")
-    f:SetScript("OnEvent", function(self, event, ...)
-        if mainFrame:IsVisible() then
-            After(1, function()
-                if mainFrame:IsVisible() then
-                    UpdateAllHaveTex()
-                end
-            end)
-        end
+    local haveUpdatePending = false
+    local function RefreshHaveTex()
+        haveUpdatePending = false
+        if mainFrame:IsVisible() then UpdateAllHaveTex() end
+    end
+    f:SetScript("OnEvent", function()
+        if haveUpdatePending or not mainFrame:IsVisible() then return end
+        haveUpdatePending = true
+        After(1, RefreshHaveTex)
     end)
 
     hooksecurefunc("MerchantFrame_Update", function()

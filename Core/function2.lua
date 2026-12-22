@@ -829,19 +829,31 @@ function BG.IsHave(bt, isZhuangbeiList)
     end
 end
 
+-- 三种标记使用相同的固定字号和描边，只在首次创建或字体变更时测宽。
+local markerWidths = {}
+local markerFont
+local function GetMarkerWidth(label, text, getWidth)
+    if markerFont ~= BIAOGE_TEXT_FONT then
+        markerFont = BIAOGE_TEXT_FONT
+        wipe(markerWidths)
+    end
+    local width = markerWidths[label]
+    if not width then
+        width = getWidth(text)
+        if width > 0 then markerWidths[label] = width end
+    end
+    return width
+end
+
 ------------------创建：已掉落------------------
 function BG.LootedText(bt)
     if bt.looted then
         return
     end
-    local f = CreateFrame("Frame", nil, bt, "BackdropTemplate")
-    f:SetBackdrop({
-        bgFile = "Interface/ChatFrame/ChatFrameBackground",
-        edgeFile = "Interface/ChatFrame/ChatFrameBackground",
-        edgeSize = 1,
-    })
-    f:SetBackdropColor(0, 0, 0, 0.5)
-    f:SetBackdropBorderColor(0, 0, 0, 0)
+    local f = CreateFrame("Frame", nil, bt)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(f)
+    bg:SetColorTexture(0, 0, 0, 0.5)
     f:SetPoint("RIGHT", 0, 0)
     f:SetFrameLevel(bt:GetFrameLevel() + 10)
     f:Hide()
@@ -850,7 +862,8 @@ function BG.LootedText(bt)
     f.text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
     f.text:SetTextColor(RGB(BG.dis))
     f.text:SetText(L["已掉落"])
-    f:SetSize(f.text:GetWidth(), 15)
+    local width = GetMarkerWidth("looted", f.text, f.text.GetWidth)
+    f:SetSize(width, 15)
     bt.looted = f
 end
 
@@ -863,15 +876,11 @@ do
         local b = bt.b
         local i = bt.i
 
-        local f = CreateFrame("Frame", nil, bt, "BackdropTemplate")
-        f:SetBackdrop({
-            bgFile = "Interface/ChatFrame/ChatFrameBackground",
-            insets = { left = 0, right = 0, top = 3, bottom = 2 },
-            edgeFile = "Interface/ChatFrame/ChatFrameBackground",
-            edgeSize = 1,
-        })
-        f:SetBackdropColor(0, 0, 0, 0.5)
-        f:SetBackdropBorderColor(0, 0, 0, 0)
+        local f = CreateFrame("Frame", nil, bt)
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -3)
+        bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 2)
+        bg:SetColorTexture(0, 0, 0, 0.5)
         f:SetSize(20, 20)
         f:SetPoint("RIGHT", bt, "RIGHT", 0, 0)
         f:SetFrameLevel(112)
@@ -881,7 +890,7 @@ do
         f.text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
         f.text:SetTextColor(RGB(BG.b1))
         f.text:SetText(L["关注"])
-        f:SetWidth(f.text:GetWrappedWidth())
+        f:SetWidth(GetMarkerWidth("follow", f.text, f.text.GetWrappedWidth))
         if _type == "biaoge" then
             if BiaoGe[FB]["boss" .. bossnum]["guanzhu" .. i] then
                 f:Show()
@@ -951,7 +960,7 @@ function BG.CreateQiankuanButton(bt, _type)
     f.text:SetFont(BIAOGE_TEXT_FONT, 15, "OUTLINE")
     f.text:SetTextColor(RGB(BG.r1))
     f.text:SetText(L["欠"])
-    f:SetWidth(f.text:GetWrappedWidth())
+    f:SetWidth(GetMarkerWidth("debt", f.text, f.text.GetWrappedWidth))
     if _type == "biaoge" then
         if BiaoGe[FB]["boss" .. bossnum]["qiankuan" .. i] == "" then
             BiaoGe[FB]["boss" .. bossnum]["qiankuan" .. i] = nil

@@ -91,6 +91,7 @@ function BG.HistoryUI()
             StaticPopupDialogs["BiaoGe_ClearAllHistory"].OnAccept = function()
                 wipe(BiaoGe.History[FB])
                 wipe(BiaoGe.HistoryList[FB])
+                BG.ClearHistoryMoneyCache(FB)
                 BG.ClickTabButton(BG.FBMainFrameTabNum)
                 BG.EscHistoryFrame()
                 BG.UpdateHistoryButton()
@@ -214,6 +215,7 @@ function BG.HistoryUI()
                 BG.Frame[FB]["boss" .. Maxb[FB] + 2]["jine" .. 4]:GetText(),
                 BG.Frame[FB]["boss" .. Maxb[FB] + 2]["jine" .. 5]:GetText()) }
             table.insert(BiaoGe.HistoryList[FB], 1, d)
+            BG.ClearHistoryMoneyCache(FB)
             BG.UpdateHistoryButton()
             BG.CreatHistoryListButton(FB)
         end
@@ -836,6 +838,7 @@ do
             end
         end
         table.remove(BiaoGe.HistoryList[FB], num)
+        BG.ClearHistoryMoneyCache(FB)
         BG.History.chooseNum = nil
         BG.UpdateHistoryButton()
         BG.CreatHistoryListButton(FB)
@@ -847,89 +850,125 @@ end
 do
     local HEIGHT = 14
     local HEIGHT2 = 5
-    BG.HistoryMoneyCache = {}
-    BG.HistoryMoneyUpdateFrame = CreateFrame("Frame", nil, BG.MainFrame)
+    -- 提示框和明细各保留一个请求，同一副本、同一装备共用分帧扫描。
+    local cache = {}
+    local workers = { CreateFrame("Frame"), CreateFrame("Frame") }
 
-    function BG.GetHistoryMoney(itemID, FB, callback)
-        local updateFrame = BG.HistoryMoneyUpdateFrame
-        updateFrame:SetScript("OnUpdate", nil)
-        FB = FB or BG.FB1
-        local tbl = {}
-        local db = BiaoGe
-        local startI = 1
-        local _startI = 1
-        local oneTime = 5
-        local allEnd = false
-        local biaogeEnd = false
-        local hasAccounts = false
-        if BiaoGeAccounts and BiaoGeAccounts.HistoryList and BiaoGeAccounts.HistoryList[FB] then
-            hasAccounts = true
+    local function StopQuery(frame)
+        frame:SetScript("OnUpdate", nil)
+        frame.query = nil
+    end
+
+    function BG.ClearHistoryMoneyCache(FB)
+        if not cache[FB] then return end
+        wipe(cache[FB])
+        for _, frame in ipairs(workers) do
+            if frame.query and frame.query.FB == FB then
+                -- 保留提示框和明细回调，同一帧多次清缓存只重扫一次。
+                frame.query.restart = true
+            end
         end
+    end
 
-        local function AddDB(ii, isAccounts)
-            local DT = db.HistoryList[FB][ii][1]
-            if db.History[FB][DT] then
-                local b = 1
-                while db.History[FB][DT]["boss" .. b] do
-                    for i = 1, BG.GetMaxi(FB, b) do
-                        local zhuangbei = db.History[FB][DT]["boss" .. b]["zhuangbei" .. i]
-                        local _itemID = GetItemID(zhuangbei)
-                        if zhuangbei and _itemID then
-                            local maijia = db.History[FB][DT]["boss" .. b]["maijia" .. i]
-                            local color = db.History[FB][DT]["boss" .. b]["color" .. i]
-                            local jine = db.History[FB][DT]["boss" .. b]["jine" .. i]
-                            if _itemID == itemID and tonumber(jine) then
-                                tinsert(tbl, {
-                                    DT = tonumber(DT),
-                                    item = zhuangbei,
-                                    player = maijia or "",
-                                    color = color or { 1, 1, 1 },
-                                    money = tonumber(jine) or 0,
-                                    isAccounts = isAccounts,
-                                })
-                            end
-                        end
-                    end
-                    b = b + 1
+    local function CancelRequest(source)
+        for _, frame in ipairs(workers) do
+            local query = frame.query
+            if query and query[source] then
+                query[source] = nil
+                if not query.detail and not query.tooltip then
+                    StopQuery(frame)
                 end
             end
         end
-        updateFrame:SetScript("OnUpdate", function(self, elapsed)
-            if allEnd then
-                self:SetScript("OnUpdate", nil)
-                BG.HistoryMoneyCache[itemID] = tbl
-                callback(tbl)
-                if BG.historyLastCallback and BG.historyLastCallback ~= callback then
-                    BG.historyLastCallback(tbl)
-                end
-                return
-            end
+    end
 
-            if not biaogeEnd then
-                for ii = startI, startI + oneTime - 1 do
-                    if not db.HistoryList[FB][ii] then
-                        if hasAccounts then
-                            biaogeEnd = true
-                            db = BiaoGeAccounts
-                        else
-                            allEnd = true
+    local function StartQuery(frame, query)
+        local FB, itemID = query.FB, query.itemID
+        local rows = {}
+        local db, index = BiaoGe, 1
+        local function AddDB(DT)
+            local record = db.History[FB][DT]
+            if not record then return end
+            local b = 1
+            local boss = record.boss1
+            while boss do
+                for i = 1, BG.GetMaxi(FB, b) do
+                    local link = boss["zhuangbei" .. i]
+                    if link and GetItemID(link) == itemID then
+                        local money = tonumber(boss["jine" .. i])
+                        if money then
+                            tinsert(rows, {
+                                DT = tonumber(DT),
+                                item = link,
+                                player = boss["maijia" .. i] or "",
+                                color = boss["color" .. i] or { 1, 1, 1 },
+                                money = money,
+                                isAccounts = db ~= BiaoGe or nil,
+                            })
                         end
-                        break
                     end
-                    AddDB(ii)
                 end
-                startI = startI + oneTime
-            else
-                for ii = _startI, _startI + oneTime - 1 do
-                    if not db.HistoryList[FB][ii] then
-                        allEnd = true
-                        break
+                b = b + 1
+                boss = record["boss" .. b]
+            end
+        end
+
+        frame.query = query
+        frame:SetScript("OnUpdate", function(self)
+            if query.restart then
+                query.restart = nil
+                wipe(rows)
+                db, index = BiaoGe, 1
+            end
+            for n = 1, 5 do
+                local entry = db.HistoryList[FB][index]
+                if entry then
+                    AddDB(entry[1])
+                    index = index + 1
+                elseif db == BiaoGe and BiaoGeAccounts and BiaoGeAccounts.HistoryList and BiaoGeAccounts.HistoryList[FB] then
+                    db, index = BiaoGeAccounts, 1
+                else
+                    StopQuery(self)
+                    cache[FB][itemID] = rows
+                    if FB == BG.FB1 then
+                        if query.tooltip then query.tooltip(rows, itemID) end
+                        if query.detail and BG.MainFrame:IsVisible() then query.detail(rows) end
                     end
-                    AddDB(ii, true)
+                    return
                 end
-                _startI = _startI + oneTime
             end
         end)
+    end
+
+    function BG.GetHistoryMoney(itemID, FB, callback, source)
+        FB = FB or BG.FB1
+        source = source or "detail"
+        if workers[1].query or workers[2].query then
+            local match
+            for _, frame in ipairs(workers) do
+                local query = frame.query
+                if query and query.FB == FB and query.itemID == itemID then
+                    match = query
+                    if query[source] then
+                        query[source] = callback
+                        return
+                    end
+                end
+            end
+            CancelRequest(source)
+            if match then
+                match[source] = callback
+                return
+            end
+        end
+        cache[FB] = cache[FB] or {}
+        local rows = cache[FB][itemID]
+        if rows then
+            if source == "detail" then callback(rows) end
+            return rows
+        end
+        local free = workers[1].query and workers[2] or workers[1]
+        StartQuery(free, { FB = FB, itemID = itemID, [source] = callback })
     end
 
     function BG.SetHistoryMoney(itemID, nowMoney, nowPlayer, nowR, nowG, nowB)
@@ -945,7 +984,7 @@ do
             f.buttons = {}
             BG.HistoryMoneyFrame = f
             f:SetScript("OnHide", function(self)
-                BG.HistoryMoneyUpdateFrame:SetScript("OnUpdate", nil)
+                CancelRequest("detail")
             end)
 
             f.bg = f:CreateTexture()
@@ -982,9 +1021,12 @@ do
                 return
             end
 
-            sort(tbl, function(a, b)
-                return a.DT > b.DT
-            end)
+            if not tbl.sorted then
+                sort(tbl, function(a, b)
+                    return a.DT > b.DT
+                end)
+                tbl.sorted = true
+            end
 
             local _tbl = {}
             for i, v in ipairs(tbl) do
@@ -1084,7 +1126,7 @@ do
     end
 
     function BG.HideHistoryMoney()
-        BG.HistoryMoneyUpdateFrame:SetScript("OnUpdate", nil)
+        CancelRequest("detail")
         if BG.HistoryMoneyFrame then
             BG.HistoryMoneyFrame:Hide()
         end

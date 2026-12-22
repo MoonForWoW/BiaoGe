@@ -346,9 +346,10 @@ local function OnTextChanged(self)
 
     BG.UpdateFilter(self)
 
-    if bossnum ~= Maxb[FB] and bossnum ~= Maxb[FB] + 1 and bossnum ~= Maxb[FB] + 2 then
-        BG.DuiZhangFrame[FB]["boss" .. bossnum]["zhuangbei" .. i]:SetText(itemText)
-        BG.DuiZhangFrame[FB]["boss" .. bossnum]["zhuangbei" .. i]:SetCursorPosition(0)
+    local dzItem = bossnum < Maxb[FB] and BG.DuiZhangFrame[FB]["boss" .. bossnum]["zhuangbei" .. i]
+    if dzItem then
+        dzItem:SetText(itemText)
+        dzItem:SetCursorPosition(0)
     end
 
     if itemText ~= "" then
@@ -1026,9 +1027,8 @@ function BG.FBJinEUI(FB, t, b, bb, i, ii)
             BG.UpdateTwo0(self)
         end
 
-        if bossnum ~= Maxb[FB] and bossnum ~= Maxb[FB] + 1 and bossnum ~= Maxb[FB] + 2 then
-            BG.DuiZhangFrame[FB]["boss" .. BossNum(FB, b, t)]["myjine" .. i]:SetText(self:GetText())
-        end
+        local dzMoney = bossnum < Maxb[FB] and BG.DuiZhangFrame[FB]["boss" .. bossnum]["myjine" .. i]
+        if dzMoney then dzMoney:SetText(self:GetText()) end
 
         if bt:GetText() ~= "" then
             BiaoGe[FB]["boss" .. BossNum(FB, b, t)]["jine" .. i] = bt:GetText() -- 储存文本

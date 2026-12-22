@@ -30,17 +30,19 @@ local r, g, b = GetClassRGB(nil, "player")
 BG.Init2(function()
     local itemFucs = {}
     local unitFucs = {}
+    local tooltipTypes = BG.IsNewUI and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
+        and Enum and Enum.TooltipDataType
     -- 单位
     do
         -- 鼠标提示玩家的欠款和罚款
         do
             local fk = {}
             local qk = {}
-            local function Get()
-                if not IsInRaid(1) then return end
-                local FB = BG.FB1
-                fk = {}
-                qk = {}
+            local cachedFB, expiresAt
+            local function UpdateCache(FB, now)
+                if cachedFB == FB and expiresAt and now < expiresAt then return end
+                wipe(fk)
+                wipe(qk)
                 BG.PairFBItem(function(item, buyer, money, b, i)
                     local name = buyer:GetText()
                     if name ~= '' then
@@ -52,12 +54,14 @@ BG.Init2(function()
                         qk[name] = qk[name] + (tonumber(BiaoGe[FB]["boss" .. b]["qiankuan" .. i]) or 0)
                     end
                 end)
+                cachedFB = FB
+                expiresAt = now + 2
             end
-            C_Timer.NewTicker(2, Get)
 
             local function AddUnitInfo(self, unit, name)
                 if BiaoGe.options["mouseFK"] ~= 1 then return end
                 if not IsInRaid(1) then return end
+                UpdateCache(BG.FB1, GetTime())
                 local fkMoney = fk[name] or 0
                 local qkMoney = qk[name] or 0
                 if fkMoney ~= 0 then
@@ -94,85 +98,50 @@ BG.Init2(function()
     do
         -- 鼠标提示装备的历史价格区间
         do
-            local function callback(itemID, maxJine, minJine, tooltip)
-                BG.historyLastCallback = nil
-                local name, link = tooltip:GetItem()
-                if not link then return end
-                if GetItemID(link) ~= itemID then return end
-                for i = 1, tooltip:NumLines() do
-                    local leftt = _G[tooltip:GetName() .. "TextLeft" .. i]
-                    local rightt = _G[tooltip:GetName() .. "TextRight" .. i]
-                    if leftt then
-                        local lefttext = leftt:GetText()
-                        local righttext = rightt:GetText()
-                        if lefttext == (L["BiaoGe历史价格"]) and righttext == L["读取中"] then
-                            if minJine and maxJine then
-                                local text
-                                if minJine == maxJine then
-                                    text = minJine
-                                else
-                                    text = L["%s-%s"]:format(minJine, maxJine)
-                                end
-                                rightt:SetText(text .. " " .. AddTexture(237618))
-                                tooltip:Show()
-                            else
-                                rightt:SetText(L["无"])
-                            end
-                            return
-                        end
-                    end
+            local function GetPriceText(rows)
+                if rows.priceText then return rows.priceText end
+                local low, high
+                for _, row in ipairs(rows) do
+                    if not low or row.money < low then low = row.money end
+                    if not high or row.money > high then high = row.money end
                 end
-            end
-            local function GetMaxMinMoney(tbl)
-                local maxJine, minJine
-                if next(tbl) then
-                    for i = 1, #tbl do
-                        if not maxJine then
-                            maxJine = tbl[i].money
-                        end
-                        if not minJine then
-                            minJine = tbl[i].money
-                        end
-                        if maxJine < tbl[i].money then
-                            maxJine = tbl[i].money
-                        end
-                        if minJine > tbl[i].money then
-                            minJine = tbl[i].money
-                        end
+                if low then
+                    local text = BG.FormatNumber(low, 2)
+                    if low ~= high then
+                        text = L["%s-%s"]:format(text, BG.FormatNumber(high, 2))
                     end
-                end
-                return maxJine, minJine
-            end
-            local function AddInfo(self, itemID, link, name)
-                if not (BiaoGe.options["mouseHistoryMoney"] == 1 and IsInRaid(1)) then return end
-                -- if not (BiaoGe.options["mouseHistoryMoney"] == 1) then return end
-                if BG.HistoryMoneyCache[itemID] then
-                    local maxJine, minJine = GetMaxMinMoney(BG.HistoryMoneyCache[itemID])
-                    maxJine = BG.FormatNumber(maxJine, 2)
-                    minJine = BG.FormatNumber(minJine, 2)
-                    local text = ""
-                    local moneyText
-                    if minJine and maxJine then
-                        if minJine == maxJine then
-                            text = minJine
-                        else
-                            text = L["%s-%s"]:format(minJine, maxJine)
-                        end
-                        moneyText = text .. " " .. AddTexture(237618)
-                    else
-                        moneyText = L["无"]
-                    end
-                    self:AddDoubleLine(L["BiaoGe历史价格"], moneyText, 1, 0.82, 0, 1, 1, 1)
+                    rows.priceText = text .. " " .. AddTexture(237618)
                 else
-                    self:AddDoubleLine(L["BiaoGe历史价格"], L["读取中"], 1, 0.82, 0, 1, 1, 1)
-                    BG.historyLastCallback = function(tbl)
-                        local maxJine, minJine = GetMaxMinMoney(tbl)
-                        maxJine = BG.FormatNumber(maxJine, 2)
-                        minJine = BG.FormatNumber(minJine, 2)
-                        callback(itemID, maxJine, minJine, self)
-                    end
-                    BG.GetHistoryMoney(itemID, nil, BG.historyLastCallback)
+                    rows.priceText = L["无"]
                 end
+                return rows.priceText
+            end
+
+            local function UpdatePrice(rows, itemID)
+                local tooltip = GameTooltip
+                if not tooltip:IsShown() then return end
+                local _, link = tooltip:GetItem()
+                if BG.IsSecret(link) or not link then return end
+                if BG.GetLeiTingItem(GetItemID(link)) ~= itemID then return end
+                for i = tooltip:NumLines(), 1, -1 do
+                    local left = _G["GameTooltipTextLeft" .. i]
+                    local right = _G["GameTooltipTextRight" .. i]
+                    local label = left and left:GetText()
+                    local value = right and right:GetText()
+                    if not BG.IsSecret(label) and not BG.IsSecret(value)
+                        and label == L["BiaoGe历史价格"] and value == L["读取中"] then
+                        right:SetText(GetPriceText(rows))
+                        tooltip:Show()
+                        return
+                    end
+                end
+            end
+
+            local function AddInfo(self, itemID)
+                if not (BiaoGe.options["mouseHistoryMoney"] == 1 and IsInRaid(1)) then return end
+                local rows = BG.GetHistoryMoney(itemID, BG.FB1, UpdatePrice, "tooltip")
+                local text = rows and GetPriceText(rows) or L["读取中"]
+                self:AddDoubleLine(L["BiaoGe历史价格"], text, 1, 0.82, 0, 1, 1, 1)
                 self:Show()
             end
             tinsert(itemFucs, AddInfo)
@@ -251,51 +220,83 @@ BG.Init2(function()
         end
 
         -- 背包提示已拍未交易
+        local tradeTimePattern = BIND_TRADE_TIME_REMAINING and BIND_TRADE_TIME_REMAINING:gsub("%%s", "(.+)")
+        local function HasTradeTime(self)
+            if not tradeTimePattern then return false end
+            for i = 1, self:NumLines() do
+                local line = _G["GameTooltipTextLeft" .. i]
+                local text = line and line:GetText()
+                if not BG.IsSecret(text) and text and text:match(tradeTimePattern) then return true end
+            end
+            return false
+        end
+
+        -- 只索引当前拍卖记录，保留原记录引用以读取最新交易状态。
+        local function GetBagAuctions(log, itemID)
+            local index = BG.bagAuctionIndex
+            if not index or index.log ~= log or index.count ~= #log then
+                index = { log = log, count = #log }
+                for _, v in ipairs(log) do
+                    local id = GetItemID(v.zhuangbei)
+                    if id then
+                        index[id] = index[id] or {}
+                        tinsert(index[id], v)
+                    end
+                end
+                BG.bagAuctionIndex = index
+            end
+            return index[itemID]
+        end
+
         local function SetBagItem(self, b, i)
             if not BG.ImMLorLeader() then return end
+            local log = BiaoGe[BG.FB1].auctionLog
+            if type(log) ~= "table" or not next(log) then return end
             local info = C_Container.GetContainerItemInfo(b, i)
-            if not info then return end
-            local FB = BG.FB1
-            if type(BiaoGe[FB].auctionLog) ~= "table" then return end
-            local notBound
-            if not info.isBound then
-                notBound = true
-            else
-                for i = 1, self:NumLines() do
-                    local tx = _G["GameTooltipTextLeft" .. i]:GetText()
-                    if tx then
-                        local time = tx:match(BIND_TRADE_TIME_REMAINING:gsub("%%s", "(.+)"))
-                        if time then
-                            notBound = true
-                            break
+            if not info or (BG.IsRetail and not info.hyperlink) then return end
+            local itemID = info.itemID or GetItemID(info.hyperlink)
+            if not itemID then return end
+            local records = GetBagAuctions(log, itemID)
+            if not records then return end
+
+            -- 先显示已交易，再显示未交易，不为每次刷新创建临时表。
+            local added = false
+            for pass = 1, 2 do
+                for _, v in ipairs(records) do
+                    local group = v.trade and 1 or 2
+                    if v.type == 1 and group == pass
+                        and (not BG.IsRetail or BG.IsSameItem(info.hyperlink, v.zhuangbei)) then
+                        if not added then
+                            if info.isBound and not HasTradeTime(self) then return end
+                            self:AddLine(" ")
+                            added = true
+                        end
+                        local text = BG.FormatNumber(v.jine, 2) .. "(|c" .. select(4, GetClassColor(v.class)) .. v.maijia .. "|r)"
+                        if v.trade then
+                            self:AddDoubleLine(L["已拍已交易"], text, 0, 1, 0)
+                        else
+                            self:AddDoubleLine(L["已拍未交易"], text, 1, 0, 0)
                         end
                     end
-                    i = i + 1
                 end
             end
-            if notBound then
-                local trade = {}
-                local notrade = {}
-                for _, v in pairs(BiaoGe[FB].auctionLog) do
-                    if v.type == 1 and BG.IsSameItem(info.hyperlink, v.zhuangbei) then
-                        tinsert(v.trade and trade or notrade, v)
-                    end
-                end
-                if next(trade) or next(notrade) then
-                    self:AddLine(" ")
-                    for _, v in ipairs(trade) do
-                        local text = BG.FormatNumber(v.jine, 2) .. "(|c" .. select(4, GetClassColor(v.class)) .. v.maijia .. "|r)"
-                        self:AddDoubleLine(L["已拍已交易"], text, 0, 1, 0)
-                    end
-                    for _, v in ipairs(notrade) do
-                        local text = BG.FormatNumber(v.jine, 2) .. "(|c" .. select(4, GetClassColor(v.class)) .. v.maijia .. "|r)"
-                        self:AddDoubleLine(L["已拍未交易"], text, 1, 0, 0)
-                    end
-                    self:Show()
-                end
-            end
+            if added then self:Show() end
         end
-        hooksecurefunc(GameTooltip, "SetBagItem", SetBagItem)
+        -- 新版复用物品提示回调，避免直接 Hook SetBagItem。
+        if tooltipTypes and tooltipTypes.Item and GameTooltip.GetProcessingTooltipInfo then
+            local function AddBagInfo(self)
+                local info = self:GetProcessingTooltipInfo()
+                if not info or info.getterName ~= "GetBagItem" then return end
+                local args = info.getterArgs
+                if not args then return end
+                local b, i = args[1], args[2]
+                if BG.IsSecret(b) or BG.IsSecret(i) or not b or not i then return end
+                SetBagItem(self, b, i)
+            end
+            tinsert(itemFucs, AddBagInfo)
+        else
+            hooksecurefunc(GameTooltip, "SetBagItem", SetBagItem)
+        end
 
         -- 表格/背包高亮对应物品
         do
@@ -371,16 +372,16 @@ BG.Init2(function()
                 fuc(self, unit, name)
             end
         end
-        if BG.IsNewUI then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, UnitGo)
-        else
+        if tooltipTypes and tooltipTypes.Unit then
+            TooltipDataProcessor.AddTooltipPostCall(tooltipTypes.Unit, UnitGo)
+        elseif GameTooltip:HasScript("OnTooltipSetUnit") then
             GameTooltip:HookScript("OnTooltipSetUnit", UnitGo)
         end
 
         local function ItemGo(self)
             if self ~= GameTooltip then return end
             local name, link = self:GetItem()
-            if not link then return end
+            if BG.IsSecret(link) or not link then return end
             local itemID = GetItemID(link)
             if not itemID then return end
             itemID = BG.GetLeiTingItem(itemID)
@@ -388,9 +389,9 @@ BG.Init2(function()
                 fuc(self, itemID, link, name)
             end
         end
-        if BG.IsNewUI then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, ItemGo)
-        else
+        if tooltipTypes and tooltipTypes.Item then
+            TooltipDataProcessor.AddTooltipPostCall(tooltipTypes.Item, ItemGo)
+        elseif GameTooltip:HasScript("OnTooltipSetItem") then
             GameTooltip:HookScript("OnTooltipSetItem", ItemGo)
         end
     end

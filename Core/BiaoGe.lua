@@ -468,18 +468,23 @@ BG.Init(function()
         BG.DuiZhangMainFrame = CreateFrame("Frame", nil, BG.MainFrame)
         do
             BG.DuiZhangMainFrame:Hide()
-            for i, FB in ipairs(BG.FBtable) do
-                BG["DuiZhangFrame" .. FB] = CreateFrame("Frame", "BG.DuiZhangFrame" .. FB, BG.DuiZhangMainFrame)
-                BG["DuiZhangFrame" .. FB]:Hide()
+            function BG.DuiZhangMainFrame:ShowFB(FB)
+                local panel = BG.CreateDuiZhangFrame(FB)
+                if self.currentPanel and self.currentPanel ~= panel then
+                    self.currentPanel:Hide()
+                end
+                self.currentPanel = panel
+                if panel.hasBill and not BG.lastduizhangNum then
+                    BG.DuiZhang0()
+                end
+                panel:Show()
+                self.msgBg:UpdatePoint(FB)
             end
             BG.BackBiaoGe(BG.DuiZhangMainFrame)
             BG.DuiZhangMainFrame:SetScript("OnShow", function(self)
                 local FB = BG.FB1
                 BG.FrameHide(0)
-                for i, FB in ipairs(BG.FBtable) do
-                    BG["DuiZhangFrame" .. FB]:Hide()
-                end
-                BG["DuiZhangFrame" .. FB]:Show()
+                self:ShowFB(FB)
                 if BG.lastduizhangNum then
                     BG.DuiZhangSet(BG.lastduizhangNum)
                 end
@@ -497,7 +502,6 @@ BG.Init(function()
                     BG.NanDuDropDown.DropDown:Hide()
                 end
 
-                BG.DuiZhangMainFrame.msgBg:UpdatePoint()
                 BG.UpdateBiaoGeAllIsHaved()
             end)
             -- 左下角文字介绍
@@ -1289,12 +1293,6 @@ BG.Init(function()
                     BG["HopeFrame" .. FB]:Hide()
                 end
                 BG["HopeFrame" .. FB]:Show()
-            elseif BG.DuiZhangMainFrame:IsVisible() then
-                for i, FB in ipairs(BG.FBtable) do
-                    BG["DuiZhangFrame" .. FB]:Hide()
-                end
-                BG["DuiZhangFrame" .. FB]:Show()
-                BG.DuiZhangMainFrame.msgBg:UpdatePoint(FB)
             elseif BG.BossMainFrame and BG.BossMainFrame:IsVisible() then
                 for i, FB in ipairs(BG.FBtable) do
                     BG["BossFrame" .. FB]:Hide()
@@ -1311,6 +1309,9 @@ BG.Init(function()
             end
             BG.FB1 = FB
             BiaoGe.FB = FB
+            if BG.DuiZhangMainFrame:IsVisible() then
+                BG.DuiZhangMainFrame:ShowFB(FB)
+            end
             BG.UpdateHistoryButton()
             BG.CreatHistoryListButton(FB)
             BG.FrameDongHua()
@@ -1339,7 +1340,7 @@ BG.Init(function()
             end
             lastClickFB = BG.FB1
 
-            if BG.lastduizhangNum then
+            if BG.DuiZhangMainFrame:IsVisible() and BG.lastduizhangNum then
                 BG.DuiZhangSet(BG.lastduizhangNum)
             end
 

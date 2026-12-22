@@ -365,6 +365,7 @@ function BG.ReceiveUI()
                     end
                 end
                 tinsert(BiaoGe.HistoryList[FB], 1, { DT, title })
+                BG.ClearHistoryMoneyCache(FB)
                 BG.UpdateHistoryButton()
                 BG.CreatHistoryListButton(FB)
                 BG.ReceiveMainFrametext:SetText(L["已保存至历史表格1"] .. AddTexture("interface/raidframe/readycheck-ready"))

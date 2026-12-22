@@ -127,6 +127,7 @@ local function OnTextChanged(self)
     if itemID then
         local item = BG.OnItemLoad(itemText)
         item:ContinueOnItemLoad(function()
+            if self:GetText() ~= itemText then return end
             local name, link, quality, level, _, _, _, _, _, Texture,
             _, typeID, _, bindType = GetItemInfo(itemText)
             BG.AddHText(FB, itemText, itemID, self)
@@ -164,12 +165,10 @@ function BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
     bt:SetEnabled(false)
     BG.SetBorderAlpha(bt)
     local b = BossNum(FB, b, t)
+    bt.FB = FB
     bt.icon = bt:CreateTexture(nil, 'ARTWORK')
     bt.icon:SetPoint('LEFT', -22, 0)
     bt.icon:SetSize(16, 16)
-    if BiaoGe[FB]["boss" .. b]["zhuangbei" .. i] and b ~= Maxb[FB] and b ~= Maxb[FB] + 1 then
-        bt:SetText(BiaoGe[FB]["boss" .. b]["zhuangbei" .. i])
-    end
     BG.DuiZhangFrame[FB]["boss" .. b]["zhuangbei" .. i] = bt
     preWidget = bt
     p["preWidget" .. i] = bt
@@ -186,6 +185,10 @@ function BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
 
     -- 内容改变时
     bt:SetScript("OnTextChanged", OnTextChanged)
+    if b < Maxb[FB] then
+        local link = BiaoGe[FB]["boss" .. b]["zhuangbei" .. i]
+        if link then bt:SetText(link) end
+    end
     -- 发送装备到聊天输入框
     bt:SetScript("OnMouseDown", function(self, enter)
         if IsShiftKeyDown() then

@@ -431,10 +431,10 @@ BG.Init(function()
                     end
                 end
                 zb:SetText(text)
-                duizhangzb:SetText(text)
+                if duizhangzb then duizhangzb:SetText(text) end
                 if count == 1 then
                     zb:SetCursorPosition(0)
-                    duizhangzb:SetCursorPosition(0)
+                    if duizhangzb then duizhangzb:SetCursorPosition(0) end
                 end
                 BiaoGe[FB]["boss" .. numb]["zhuangbei" .. i] = text
                 AddLootLog(FB, numb, i, lootplayer, count)
@@ -495,7 +495,7 @@ BG.Init(function()
                         count = count + (tonumber(strmatch(zb:GetText(), "|h%[.*%]|h|r[*xX%s]-(%d+)")) or 1)
                         local text = link .. "x" .. count
                         zb:SetText(text)
-                        duizhangzb:SetText(text)
+                        if duizhangzb then duizhangzb:SetText(text) end
                         -- zb:SetCursorPosition(0)
                         -- duizhangzb:SetCursorPosition(0)
                         BiaoGe[FB]["boss" .. b]["zhuangbei" .. i] = text

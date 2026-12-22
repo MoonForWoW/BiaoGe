@@ -2226,6 +2226,7 @@ BG.Init(function()
     end
 
     function BG.UpdateAuctionLogFrame(notSetDown, notSetUp)
+        BG.bagAuctionIndex = nil
         if BG.auctionLogFrame:IsVisible() then
             UpdateFrameSize()
             RunAfterScrollRangeChanged()
