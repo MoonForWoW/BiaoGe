@@ -41,6 +41,8 @@ local itemCacheID = 0
 local ITEM_SCAN_BUDGET_MS = 5
 local loadingText
 local isYesItemCache = {}
+local scanID = 0
+local OnFilterChanged
 local priceCache = {}
 local currencyCache = {}
 local costItemCounts = {}
@@ -249,7 +251,12 @@ do
         BG.OnItemLoad(itemID):ContinueOnItemLoad(function()
             state.pending[itemID] = nil
             local entry = BG.ReadItemCacheEntry(itemID)
-            if entry then state.info[itemID] = entry end
+            if entry then
+                state.info[itemID] = entry
+                if IsCurrentCache(state) and (entry.typeID == 2 or entry.typeID == 4) then
+                    BG.PreloadFilterTooltip(entry)
+                end
+            end
             for owner in pairs(waiting) do
                 owner.pending = owner.pending - 1
                 if state.info[itemID] and owner.ready and IsSelectedSlot(state, owner) and not owner.refreshPending then
@@ -499,10 +506,7 @@ do
             return true
         end
 
-        if not entry.tooltipText then
-            entry.tooltipText = BG.GetTooltipTextLeftAll(entry.link)
-        end
-        isYesItemCache[itemID] = not BG.FilterAll(entry.link, typeID, EquipLoc, entry.subclassID, entry.tooltipText)
+        isYesItemCache[itemID] = not BG.FilterLoadedItem(entry, scanID, OnFilterChanged)
         return isYesItemCache[itemID]
     end
     local function AddMatchingItem(FB, itemID, _type, hard, ii, other)
@@ -926,6 +930,7 @@ do
         end
         db = {}
         dbByItemID = {}
+        scanID = scanID + 1
         isYesItemCache = {}
         priceCache = {}
         currencyCache = {}
@@ -1157,6 +1162,29 @@ local itemRowPool = {}
 local itemRenderFrame = CreateFrame("Frame")
 local itemUpdateID = 0
 local ITEM_ROWS_PER_FRAME = 5
+
+-- 同一轮筛选的修正合并刷新。等当前扫描结束，避免不断打断分帧筛选。
+local pendingScan
+local function RefreshChangedItems()
+    if pendingScan == scanID and itemRenderFrame.scan then
+        BG.After(0.2, RefreshChangedItems)
+        return
+    end
+    local changed = pendingScan == scanID
+    pendingScan = nil
+    if not changed then return end
+    if mainFrame:IsVisible() then
+        BG.UpdateItemLib()
+    else
+        BG.itemLibNeedUpdate = true
+    end
+end
+
+function OnFilterChanged(scan)
+    if scan ~= scanID then return end
+    if not pendingScan then BG.After(0.2, RefreshChangedItems) end
+    pendingScan = scan
+end
 
 local function ItemLibCellOnMouseDown(self, button)
     local row = self.row

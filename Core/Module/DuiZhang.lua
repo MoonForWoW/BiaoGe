@@ -967,6 +967,7 @@ function BG.DuiZhang0()
     local panel = BG["DuiZhangFrame" .. FB]
     if not panel then return end
     panel.hasBill = nil
+    panel["scrollFrame" .. Maxb[FB]].owner:SetVerticalScroll(0)
     for b = 1, Maxb[FB] + 1 do
         for i = 1, BG.GetMaxi(FB, b) do
             local zhuangbei = BG.DuiZhangFrame[FB]["boss" .. b]["zhuangbei" .. i]

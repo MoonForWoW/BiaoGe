@@ -554,11 +554,15 @@ BG.Init(function()
             edit:SetNumeric(true)
             edit:SetAutoFocus(false)
             edit.frame = f
-            edit:SetScript("OnTextChanged", function(self)
+            edit:SetScript("OnTextChanged", function(self, userInput)
                 if not T.tradeActive or not TradeFrame:IsVisible() then return end
                 BG.UpdateTwo0(self)
                 BG.GetTradeInfo()
-                T.CaptureTradeRecordOptions(T.successTrade)
+                -- 成交清空物品时，自动回填可能先于 TRADE_CLOSED 清空欠款。
+                -- 自动回填只更新预览，下一次确认会重新采集完整快照。
+                if userInput then
+                    T.CaptureTradeRecordOptions(T.successTrade)
+                end
                 BG.tradeSeeFrame.frame:Update()
             end)
             edit:SetScript("OnEnterPressed", function(self)
@@ -568,6 +572,9 @@ BG.Init(function()
                 if enter == "RightButton" then
                     self:SetEnabled(false)
                     self:SetText("")
+                    -- 右键清空也是手动修改，但 SetText 不会标记为用户输入。
+                    BG.GetTradeInfo()
+                    T.CaptureTradeRecordOptions(T.successTrade)
                 end
             end)
             edit:SetScript("OnMouseUp", function(self, enter)
@@ -3002,6 +3009,7 @@ BG.Init(function()
     -- 交易开始
     BG.RegisterEvent("TRADE_SHOW", function(self, ...)
         T.tradeSession = T.tradeSession + 1
+        T.successTrade = nil
         T.tradeActive = true
         if BiaoGe.options.autoTrade == 1 and BiaoGe.options.tradePreview == 1 and not BGDEBUG then
             FlashClientIcon()
@@ -3025,6 +3033,7 @@ BG.Init(function()
     end)
 
     BG.RegisterEvent("TRADE_CLOSED", function()
+        -- 成功消息可能晚于窗口关闭，保留快照直到收到消息或下一笔交易开始。
         T.tradeActive = false
     end)
 
@@ -3037,14 +3046,14 @@ BG.Init(function()
         end)
 
         local trade = T.successTrade
-        if trade then
+        T.successTrade = nil
+        if trade and trade.session == T.tradeSession then
             securecall(function()
                 BG.tradeSeeFrame.frame:SaveMoney(trade)
             end)
             securecall(function()
                 T.SetItemTradeState(trade)
             end)
-            T.successTrade = nil
         end
 
         securecall(function()

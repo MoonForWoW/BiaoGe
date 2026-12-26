@@ -35,7 +35,6 @@ do
     local ITEM_SOCKET_BONUS = ITEM_SOCKET_BONUS:gsub("%%s", "(.+)")                     -- 镶孔奖励：%s
     local ITEM_MOD_FERAL_ATTACK_POWER = ITEM_MOD_FERAL_ATTACK_POWER:gsub("%%s", "(.+)") -- 在猎豹、熊等等攻击强度提高%s点
     local ITEM_LIMIT_CATEGORY_MULTIPLE = ITEM_LIMIT_CATEGORY_MULTIPLE:gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
-    local itemAttributeCache = {}
     local attribute = {
         ITEM_MOD_STRENGTH_SHORT = "^%+%C-" .. ITEM_MOD_STRENGTH_SHORT,
         ITEM_MOD_AGILITY_SHORT = "^%+%C-" .. ITEM_MOD_AGILITY_SHORT,
@@ -53,10 +52,10 @@ do
         end
     end
 
-    function BG.GetTooltipTextLeftAll(itemID)
+    local function ReadTooltip(itemID)
         BG.Tooltip_SetItemByID(itemID)
         local tbl = {}
-        local stats = BG.IsRetail and not itemAttributeCache[itemID] and {}
+        local stats = BG.IsRetail and {}
         for ii = 2, BiaoGeTooltip:NumLines() do
             local leftText = _G["BiaoGeTooltipTextLeft" .. ii]
             local text = leftText and leftText:GetText()
@@ -78,8 +77,11 @@ do
                 end
             end
         end
-        if stats and #tbl > 0 then itemAttributeCache[itemID] = stats end
-        return table.concat(tbl, "\n")
+        return table.concat(tbl, "\n"), stats
+    end
+
+    function BG.GetTooltipTextLeftAll(itemID)
+        return (ReadTooltip(itemID))
     end
 
     local function FilterArmor(typeID, EquipLoc, subclassID)
@@ -186,13 +188,12 @@ do
             end
         end
     end
-    local function FilterAttribute(item)
+    local function FilterAttribute(stats)
         local num = db.chooseID
         if not num then return end
         if not next(db[num].MainAttribute) then
             return false
         end
-        local stats = itemAttributeCache[item]
         if stats and next(stats) then
             for id, v in pairs(db[num].MainAttribute) do
                 if stats[BG.FilterClassItemDB.MainAttribute_filter[id]] then
@@ -203,9 +204,10 @@ do
         end
     end
     -- ITEM_BIND_TO_BNETACCOUNT
-    function BG.FilterAll(link, typeID, EquipLoc, subclassID, tooltipText)
+    function BG.FilterAll(link, typeID, EquipLoc, subclassID, tooltipText, stats)
         if typeID == 9 then return false end
-        local TooltipText = tooltipText or BG.GetTooltipTextLeftAll(link)
+        local TooltipText = tooltipText
+        if not TooltipText then TooltipText, stats = ReadTooltip(link) end
         if FilterBnetAccount(TooltipText) then return false end
         if FilterArmor(typeID, EquipLoc, subclassID) then
             return true
@@ -223,31 +225,172 @@ do
             return true
         end
         if BG.FilterClassItemDB.MainAttribute then
-            if FilterAttribute(link) then
+            if FilterAttribute(stats) then
                 return true
             end
         end
     end
 
-    -- 同一链接共享提示文本。修改方案后仅重新计算透明度。
-    local filterCache, pageVersion = {}, {}
-    local version, cacheSize = 1, 0
+    -- 以完整链接共享提示文本。只淘汰已完成的记录，避免批量加载时丢失待刷新的格子。
+    local filterCache, pageVersion, completed = {}, {}, {}
+    local version, cursor = 1, 0
+    local function GetEntry(link, item)
+        local entry = filterCache[link]
+        if not entry then
+            entry = { link = link }
+            filterCache[link] = entry
+        end
+        if item then
+            entry.typeID, entry.equipLoc, entry.subclassID = item.typeID, item.EquipLoc, item.subclassID
+        end
+        return entry
+    end
 
-    local function GetFilterAlpha(entry, link)
+    local function GetFilterAlpha(entry)
         if not db.chooseID then return alpha_yes end
         if entry.version == version then return entry.alpha end
-        local itemID, _, _, equipLoc, _, typeID, subclassID = GetItemInfoInstant(link)
-        if not itemID or not typeID then return alpha_yes end
-        local text = entry.text
-        if typeID ~= 9 and not text then
-            text = BG.GetTooltipTextLeftAll(link)
-            if text ~= "" then entry.text = text end
+        local link = entry.link
+        if not entry.typeID then
+            local _, _, _, equipLoc, _, typeID, subclassID = GetItemInfoInstant(link)
+            if not typeID then return alpha_yes end
+            entry.typeID, entry.equipLoc, entry.subclassID = typeID, equipLoc, subclassID
         end
-        local alpha = BG.FilterAll(link, typeID, equipLoc, subclassID, text) and alpha_ban or alpha_yes
-        if text == "" then return alpha end
-        entry.alpha = alpha
+        local filtered = BG.FilterAll(link, entry.typeID, entry.equipLoc, entry.subclassID, entry.text, entry.stats)
+        entry.alpha = filtered and alpha_ban or alpha_yes
         entry.version = version
         return entry.alpha
+    end
+
+    local function UpdateButtons(entry, done)
+        if not entry.buttons then return end
+        local alpha = GetFilterAlpha(entry)
+        for button in pairs(entry.buttons) do
+            if button.pendingFilter == entry then
+                if done then button.pendingFilter = nil end
+                if not button.filterLinkIdentity or button.filterLink == entry.link then
+                    button:SetAlpha(alpha)
+                end
+            end
+        end
+        if done then entry.buttons = nil end
+    end
+
+    -- 不依赖特定版本的 Tooltip 事件。每种延迟独立排队，避免重试阻塞新任务。
+    local worker = CreateFrame("Frame")
+    worker:Hide()
+    local warm, check, retry, timeout = { delay = 0 }, { delay = 0.5 }, { delay = 1 }, { delay = 3 }
+    local function Enqueue(queue, entry)
+        queue.last = (queue.last or 0) + 1
+        queue[queue.last] = { entry = entry, due = GetTime() + queue.delay }
+        worker:Show()
+    end
+    local function Pop(queue, now)
+        local i = queue.first or 1
+        local task = queue[i]
+        if not task or task.due > now then return end
+        queue[i] = nil
+        if i == queue.last then
+            queue.first, queue.last = nil, nil
+        else
+            queue.first = i + 1
+        end
+        return task.entry
+    end
+
+    local function ReadFirst(entry)
+        if entry.text then return end
+        entry.text, entry.stats = ReadTooltip(entry.link)
+        Enqueue(check, entry)
+        UpdateButtons(entry, false)
+    end
+
+    local function IsMissing(text)
+        return text == "" or (RETRIEVING_ITEM_INFO and text:find(RETRIEVING_ITEM_INFO, 1, true))
+    end
+
+    local function Recheck(entry, final)
+        local text, stats = ReadTooltip(entry.link)
+        local missing, wasMissing = IsMissing(text), IsMissing(entry.text)
+        if not missing and (text ~= entry.text or stats) then
+            local oldAlpha = entry.alpha
+            entry.text, entry.stats, entry.version = text, stats, nil
+            if entry.onChange and oldAlpha ~= GetFilterAlpha(entry) then
+                entry.onChange(entry.scan)
+            end
+        end
+        if not final and (missing or wasMissing) then
+            UpdateButtons(entry, false)
+            Enqueue(retry, entry)
+            return
+        end
+        if missing and entry.onChange then BG.itemLibNeedUpdate = true end
+        entry.onChange, entry.scan = nil, nil
+        -- 仍在等加载回调时保留失败格子的关联，页面重刷或格子复用会替换 pendingFilter。
+        UpdateButtons(entry, not missing or not entry.loading)
+        if missing then
+            entry.failed = true
+            filterCache[entry.link] = nil
+            -- 下次打开页面时允许重试，不让整页版本号跳过本次失败的格子。
+            pageVersion = {}
+            return
+        end
+        entry.done = true
+        cursor = cursor % 1024 + 1
+        local old = completed[cursor]
+        if old then filterCache[old.link] = nil end
+        completed[cursor] = entry
+    end
+
+    -- 部分怀旧服加载失败时不会调用 ContinueOnItemLoad 的回调。
+    -- 超时后主动读取，最终失败后迟到的回调使用当前缓存，避免覆盖新一轮读取。
+    local function OnFilterItemLoaded(entry)
+        if not entry.loading then return end
+        entry.loading = nil
+        if not entry.failed then return ReadFirst(entry) end
+        for button in pairs(entry.buttons) do
+            if button.pendingFilter == entry then
+                button.pendingFilter = nil
+                if not button.filterLinkIdentity or button.filterLink == entry.link then
+                    ReadFirst(GetEntry(entry.link))
+                    BG.UpdateFilter(button, entry.link)
+                end
+            end
+        end
+        entry.buttons = nil
+    end
+
+    warm.run, timeout.run = ReadFirst, ReadFirst
+    check.run = Recheck
+    retry.run = function(entry) Recheck(entry, true) end
+    local queues = { retry, check, timeout, warm }
+    worker:SetScript("OnUpdate", function(self)
+        local deadline, now = debugprofilestop() + 1, GetTime()
+        for i = 1, 10 do
+            local found
+            for _, queue in ipairs(queues) do
+                local entry = Pop(queue, now)
+                if entry then
+                    queue.run(entry)
+                    found = true
+                    break
+                end
+            end
+            if not found or debugprofilestop() >= deadline then break end
+        end
+        if not warm.last and not check.last and not retry.last and not timeout.last then self:Hide() end
+    end)
+
+    -- 装备库已等过物品加载。预读分帧执行，筛选先到时直接读取，不阻塞列表。
+    function BG.PreloadFilterTooltip(item)
+        if not db.chooseID or filterCache[item.link] then return end
+        Enqueue(warm, GetEntry(item.link, item))
+    end
+
+    function BG.FilterLoadedItem(item, scan, onChange)
+        local entry = GetEntry(item.link, item)
+        ReadFirst(entry)
+        if not entry.done then entry.scan, entry.onChange = scan, onChange end
+        return GetFilterAlpha(entry) == alpha_ban
     end
 
     function BG.UpdateFilter(bt, link)
@@ -259,39 +402,23 @@ do
             return
         end
 
-        local entry = filterCache[link]
-        if entry and not entry.waiting then
-            bt:SetAlpha(GetFilterAlpha(entry, link))
-            return
-        end
-
-        -- 多个格子同时等待同一物品时只创建一个 Item 和回调。
-        if entry then
-            entry.waiting[bt] = true
+        local entry = GetEntry(link)
+        if not entry.done then
+            entry.buttons = entry.buttons or setmetatable({}, { __mode = "k" })
+            entry.buttons[bt] = true
             bt.pendingFilter = entry
-            return
         end
-        if cacheSize >= 1024 then
-            wipe(filterCache)
-            cacheSize = 0
+        if entry.text then
+            bt:SetAlpha(GetFilterAlpha(entry))
+        elseif entry.typeID then
+            ReadFirst(entry)
+        elseif not entry.loading then
+            entry.loading = true
+            BG.OnItemLoad(link):ContinueOnItemLoad(function()
+                OnFilterItemLoaded(entry)
+            end)
+            if not entry.text then Enqueue(timeout, entry) end
         end
-        cacheSize = cacheSize + 1
-        entry = { waiting = { [bt] = true } }
-        filterCache[link] = entry
-        bt.pendingFilter = entry
-        BG.OnItemLoad(link):ContinueOnItemLoad(function()
-            local waiting = entry.waiting
-            entry.waiting = nil
-            local alpha = GetFilterAlpha(entry, link)
-            for button in pairs(waiting) do
-                if button.pendingFilter == entry then
-                    button.pendingFilter = nil
-                    if not button.filterLinkIdentity or button.filterLink == link then
-                        button:SetAlpha(alpha)
-                    end
-                end
-            end
-        end)
     end
 
     -- 单格内容变化时已有 UpdateFilter，整页仅在首次显示或方案变化后刷新。
@@ -2849,9 +2976,17 @@ function BG.InsertLink(text, isZhuangbeiList)
         return
     end
 
-    if (AuctionatorShoppingFrame and AuctionatorShoppingFrame:IsVisible())
-        or (AuctionHouseFrame and AuctionHouseFrame.SearchBar and AuctionHouseFrame.SearchBar:IsVisible())
-    then
+    if AuctionatorShoppingFrame and AuctionatorShoppingFrame:IsVisible() then
+        -- 与 Auctionator 监听的接口保持一致，旧别名不会触发新接口的钩子。
+        if ChatFrameUtil and ChatFrameUtil.InsertLink then
+            ChatFrameUtil.InsertLink(text)
+        else
+            ChatEdit_InsertLink(text)
+        end
+        return
+    end
+
+    if AuctionHouseFrame and AuctionHouseFrame.SearchBar and AuctionHouseFrame.SearchBar:IsVisible() then
         ChatEdit_InsertLink(text)
         return
     end
@@ -2866,7 +3001,7 @@ function BG.InsertLink(text, isZhuangbeiList)
     end
 
     local isMyEdit = GetCurrentKeyBoardFocus()
-    if not isMyEdit or isZhuangbeiList then
+    if (not isMyEdit or isZhuangbeiList) and (not AuctionHouseFrame or not AuctionHouseFrame:IsVisible()) then
         ChatEdit_ActivateChat(ChatEdit_ChooseBoxForSend())
     end
     ChatEdit_InsertLink(text)

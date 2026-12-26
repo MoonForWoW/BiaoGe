@@ -24,6 +24,19 @@ local function GetFrameName(type)
 end
 
 -- 滚动框
+local function CreateTableScroll(parent, width, height)
+    local scroll = CreateFrame("ScrollFrame", nil, parent, BG.scrollTemplate)
+    scroll:SetSize(width, height)
+    BG.CreateSrollBarBackdrop(scroll.ScrollBar)
+    BG.HookScrollBarShowOrHide(scroll)
+
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(1, 1)
+    child.owner = scroll
+    scroll:SetScrollChild(child)
+    return child
+end
+
 function BG.CreateFBScrollFrame(frameName, FB, bossNum)
     local _, b = BG.GetBossNumInfo(FB, bossNum)
     local pointFrame, pointX, pointY
@@ -44,20 +57,11 @@ function BG.CreateFBScrollFrame(frameName, FB, bossNum)
     end
 
     local parent = BG[frameName .. FB]
-    local scroll = CreateFrame("ScrollFrame", nil, parent, BG.scrollTemplate) -- 滚动
-    scroll:SetWidth(350)
-    scroll:SetHeight(BG.GetMaxi(FB, bossNum, true) * (20 + .1))
-    scroll:SetPoint("TOPLEFT", pointFrame, "BOTTOMLEFT", pointX, pointY)
-    BG.CreateSrollBarBackdrop(scroll.ScrollBar)
-    BG.HookScrollBarShowOrHide(scroll)
-
-    local child = CreateFrame("Frame", nil, scroll) -- 子框架
-    child:SetSize(1, 1)
-    child.owner = scroll
-    scroll:SetScrollChild(child)
+    local child = CreateTableScroll(parent, 350, BG.GetMaxi(FB, bossNum, true) * (20 + .1))
+    child.owner:SetPoint("TOPLEFT", pointFrame, "BOTTOMLEFT", pointX, pointY)
     BG[frameName .. FB]["scrollFrame" .. bossNum] = child
     if bossNum == Maxb[FB] + 2 then
-        scroll.ScrollBar:Hide()
+        child.owner.ScrollBar:Hide()
     end
 end
 
@@ -116,6 +120,15 @@ function BG.CreateDuiZhangFrame(FB)
             local boss = BossNum(FB, b, t)
             if boss > Maxb[FB] + 1 then break end
             local ii = boss == Maxb[FB] + 1 and 2 or BG.GetMaxi(FB, boss)
+            if boss == Maxb[FB] then
+                -- 两侧分别留出装备图标和对账标记的位置。
+                local inset = 22
+                local width = inset + BG.zhuangbeiWidth + 2 * (5 + 85) + 16
+                local child = CreateTableScroll(panel, width, BG.GetMaxi(FB, boss, true) * 20)
+                child.leftInset = inset
+                child:SetSize(width, ii * 20)
+                panel["scrollFrame" .. boss] = child
+            end
             for i = 1, ii do
                 BG.DuiZhangBiaoTiUI(FB, t, b, bb, i, ii)
                 BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)

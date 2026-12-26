@@ -2089,7 +2089,8 @@ function BG.BossNameUI(FB, t, b, bb, i, ii, frameName)
     local boss = BossNum(FB, b, t)
     local f = CreateFrame("Frame", nil, BG[frameName .. FB])
     if frameName and BG[frameName .. FB]["scrollFrame" .. boss] then
-        f:SetPoint("TOP", BG[frameName .. FB]["scrollFrame" .. boss].owner, "TOPLEFT", -40, -2)
+        local child = BG[frameName .. FB]["scrollFrame" .. boss]
+        f:SetPoint("TOP", child.owner, "TOPLEFT", (child.leftInset or 5) - 45, -2)
     else
         f:SetPoint("TOP", BG[frameName][FB]["boss" .. boss].zhuangbei1, "TOPLEFT", -45, -2)
     end

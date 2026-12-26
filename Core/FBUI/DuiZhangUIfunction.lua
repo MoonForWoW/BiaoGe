@@ -69,9 +69,10 @@ local function ShowSameItem(self)
         for i, v in ipairs(self.sameItem) do
             local b = v.b
             local i = v.i
-            local f = BG.CreateHighlightFrame(self, nil, { 0, 1, 0, 0.5 }, 4)
+            local target = BG.DuiZhangFrame[FB]["boss" .. b]["zhuangbei" .. i]
+            local f = BG.CreateHighlightFrame(target, nil, { 0, 1, 0, 0.5 }, 4)
             f:ClearAllPoints()
-            f:SetPoint("TOPLEFT", BG.DuiZhangFrame[FB]["boss" .. b]["zhuangbei" .. i], "TOPLEFT", -2, 0)
+            f:SetPoint("TOPLEFT", target, "TOPLEFT", -2, 0)
             f:SetPoint("BOTTOMRIGHT", BG.DuiZhangFrame[FB]["boss" .. b]["otherjine" .. i], "BOTTOMRIGHT", 0, 0)
         end
     end
@@ -145,26 +146,30 @@ local function OnTextChanged(self)
     end
 end
 function BG.DuiZhangZhuangBeiUI(FB, t, b, bb, i, ii)
-    local bt = CreateFrame("EditBox", nil, BG["DuiZhangFrame" .. FB], BG.editTemplate);
+    local panel = BG["DuiZhangFrame" .. FB]
+    local boss = BossNum(FB, b, t)
+    local child = panel["scrollFrame" .. boss]
+    local bt = CreateFrame("EditBox", nil, child or panel, BG.editTemplate)
     bt:SetSize(BG.zhuangbeiWidth, 20)
     bt:SetFrameLevel(110)
-    if BG.zaxiang[FB] and BossNum(FB, b, t) == Maxb[FB] - 1 and i == BG.zaxiang[FB].i then
+    if child and i == 1 then
+        local below = b > 1 or BG.zaxiang[FB]
+        child.owner:SetPoint("TOPLEFT", below and framedown or p.preWidget0, "BOTTOMLEFT",
+            -child.leftInset, below and BG.GetFBHeightOffset(FB) or 0)
+        bt:SetPoint("TOPLEFT", child, "TOPLEFT", child.leftInset, 0)
+    elseif BG.zaxiang[FB] and boss == Maxb[FB] - 1 and i == BG.zaxiang[FB].i then
         bt:SetPoint("TOPLEFT", frameright, "TOPLEFT", 170, -18)
+    elseif b > 1 and i == 1 then
+        local previous = panel["scrollFrame" .. (boss - 1)]
+        bt:SetPoint("TOPLEFT", previous and previous.owner or framedown, "BOTTOMLEFT",
+            previous and previous.leftInset or 0, BG.GetFBHeightOffset(FB))
     else
-        if b > 1 and i == 1 then
-            bt:SetPoint("TOPLEFT", framedown, "BOTTOMLEFT", 0, BG.GetFBHeightOffset(FB))
-        else
-            if BG.zaxiang[FB] and BossNum(FB, b, t) == Maxb[FB] and i == 1 then
-                bt:SetPoint("TOPLEFT", framedown, "BOTTOMLEFT", 0, BG.GetFBHeightOffset(FB))
-            else
-                bt:SetPoint("TOPLEFT", p["preWidget" .. i - 1], "BOTTOMLEFT", 0, 0)
-            end
-        end
+        bt:SetPoint("TOPLEFT", p["preWidget" .. i - 1], "BOTTOMLEFT", 0, 0)
     end
     bt:SetAutoFocus(false)
     bt:SetEnabled(false)
     BG.SetBorderAlpha(bt)
-    local b = BossNum(FB, b, t)
+    local b = boss
     bt.FB = FB
     bt.icon = bt:CreateTexture(nil, 'ARTWORK')
     bt.icon:SetPoint('LEFT', -22, 0)
