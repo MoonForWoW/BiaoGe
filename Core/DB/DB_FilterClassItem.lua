@@ -107,6 +107,20 @@ BG.Init(function()
 
     -- 装备词缀
     do
+        local weaponSkills = { COMBAT_RATING_NAME1 }
+        local function MayHaveWeaponSkill(text)
+            if ns.enUS then
+                -- 同时覆盖 Skill、skill 和 Daggers +5，跳过行首的 +5 Agility。
+                return strfind(text, "Skill", 1, true) or strfind(text, "skill", 1, true)
+                    or strfind(text, " +", 1, true)
+            end
+            return strfind(text, "技能", 1, true)
+        end
+        if (BG.IsForever or BG.verLess2) and ns.weaponSkillPatterns then
+            for _, pattern in ipairs(ns.weaponSkillPatterns) do
+                table.insert(weaponSkills, pattern)
+            end
+        end
         if BG.IsForever then
             local f1 = TOOLTIP_ITEM_STAT_SPELL_POWER_INCREASE:gsub("%%%d+$d", ".+")
             local n1 = TOOLTIP_ITEM_STAT_SPELL_HEALING_INCREASE_DAMAGE_INCREASE:gsub("%%%d+$d", ".+")
@@ -126,7 +140,7 @@ BG.Init(function()
                 { name = "格挡", name2 = ITEM_MOD_BLOCK_RATING_SHORT, value = ITEM_MOD_BLOCK_VALUE_SHORT },
                 { name = "精准", name2 = STAT_EXPERTISE, value = jingzhun },
                 { name = "攻击强度", value = ITEM_MOD_ATTACK_POWER_SHORT },
-                { name = "武器技能", value = COMBAT_RATING_NAME1 },
+                { name = "武器技能", name2 = COMBAT_RATING_NAME1, value = weaponSkills, precheck = MayHaveWeaponSkill },
                 { name = "击中时可能", value = ITEM_SPELL_TRIGGER_ONPROC },
                 { name = "命中", name2 = HIT_LCD, value = hit, },
                 {
@@ -150,7 +164,7 @@ BG.Init(function()
                 { name = "躲闪", value = STAT_DODGE },
                 { name = "格挡", name2 = ITEM_MOD_BLOCK_RATING_SHORT, value = ITEM_MOD_BLOCK_VALUE_SHORT },
                 { name = "攻击强度", value = ITEM_MOD_ATTACK_POWER_SHORT },
-                { name = "武器技能", value = COMBAT_RATING_NAME1 },
+                { name = "武器技能", name2 = COMBAT_RATING_NAME1, value = weaponSkills, precheck = MayHaveWeaponSkill },
                 { name = "击中时可能", value = ITEM_SPELL_TRIGGER_ONPROC },
                 { name = "命中", value = HIT_LCD, nothave = { ITEM_SPELL_TRIGGER_ONPROC }, onenter = L["这个词缀是赛季服新增的，指物理和法系的命中，治疗需要过滤此词缀"] },
                 { name = "物理命中", name2 = L["物理命中"], value = { L["你击中目标"], ITEM_MOD_HIT_RATING } },

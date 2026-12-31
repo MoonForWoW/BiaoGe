@@ -16,7 +16,6 @@ local GetText_T = ns.GetText_T
 local AddTexture = ns.AddTexture
 local GetItemID = ns.GetItemID
 
-local IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded
 local GetLootMethod = GetLootMethod or C_PartyInfo.GetLootMethod
 
 local Maxb = ns.Maxb
@@ -309,52 +308,54 @@ BG.Init2(function()
                 i = i + 1
             end
 
-            if IsAddOnLoaded("Bagnon") then
-                BG.After(1, function()
-                    local i = 1
-                    while _G["BagnonContainerItem" .. i] do
-                        local bag = _G["BagnonContainerItem" .. i]
-                        if BG.IsNewUI then
-                            bag:HookScript("OnLeave", GameTooltip_Hide)
-                        else
-                            bag:HookScript("OnLeave", ContainerFrameItemButton_OnLeave)
-                        end
-                        i = i + 1
-                    end
-                end)
+            -- 物品提示会反复刷新，只有换格或换物品时才重新高亮。
+            local hover = CreateFrame("Frame")
+            hover:Hide()
+            local owner, itemID, elapsed
+            local function ClearBagHover()
+                hover:Hide()
+                owner, itemID = nil, nil
+                if BG.highlightSource == "bag" then BG.Hide_AllHighlight() end
             end
-
-            local link
-            local dalayFrame = CreateFrame("Frame")
-            dalayFrame.t = 0
-            dalayFrame:Hide()
-            local function OnUpdate(self, t)
-                self.t = self.t + t
-                if self.t >= .1 then
-                    self:Hide()
-                    if link then
+            hover:SetScript("OnUpdate", function(_, dt)
+                elapsed = elapsed + dt
+                if elapsed < .1 then return end
+                elapsed = 0
+                local id, bag, slot = BG.GetBagButtonItem(owner)
+                if id ~= itemID or not owner:IsMouseOver() or BiaoGe.options.HighOnterItem ~= 1 then
+                    ClearBagHover()
+                elseif BG.highlightSource ~= "bag" then
+                    local link = C_Container.GetContainerItemLink(bag, slot)
+                    if not BG.IsSecret(link) and GetItemID(link) == id then
                         BG.Show_AllHighlight(link, "bag")
                     end
                 end
+            end)
+            local function BagHover(bt, link)
+                if BG.HookBagAuctionButton then BG.HookBagAuctionButton(bt) end
+                if BiaoGe.options.HighOnterItem ~= 1 then return end
+                local id = BG.GetBagButtonItem(bt)
+                if not id or (link and GetItemID(link) ~= id) then
+                    if owner then ClearBagHover() end
+                    return
+                end
+                if owner == bt and itemID == id then return end
+                ClearBagHover()
+                owner, itemID, elapsed = bt, id, 0
+                hover:Show()
             end
-            local function OnHide()
-                dalayFrame:Hide()
-                BG.Hide_AllHighlight()
+            -- GetBagItem 和直接设置物品链接的插件都走这里，过滤交易、过期提示等非背包来源。
+            tinsert(itemFucs, function(self, _, link)
+                BagHover(self:GetOwner(), link)
+            end)
+            GameTooltip:HookScript("OnHide", ClearBagHover)
+            if ContainerFrameItemButton_OnEnter then
+                hooksecurefunc("ContainerFrameItemButton_OnEnter", function(bt)
+                    BagHover(bt)
+                end)
             end
-            dalayFrame:SetScript('OnUpdate', OnUpdate)
-
-            local function OnEnter(self, button)
-                local b = self:GetParent():GetID()
-                local i = self:GetID()
-                link = C_Container.GetContainerItemLink(b, i)
-                dalayFrame.t = 0
-                dalayFrame:Show()
-            end
-            hooksecurefunc("ContainerFrameItemButton_OnEnter", OnEnter)
-            if BG.IsNewUI then
-                hooksecurefunc("GameTooltip_Hide", OnHide)
-            else
-                hooksecurefunc("ContainerFrameItemButton_OnLeave", OnHide)
+            if ContainerFrameItemButton_OnLeave then
+                hooksecurefunc("ContainerFrameItemButton_OnLeave", ClearBagHover)
             end
         end
     end

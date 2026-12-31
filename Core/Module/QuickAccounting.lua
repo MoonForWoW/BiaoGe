@@ -370,13 +370,6 @@ BG.Init(function()
         edit:SetScript("OnMouseUp", function(self, button)
             self:SetEnabled(true)
         end)
-        edit:SetScript("OnEditFocusGained", function(self)
-            local f = BG.CreateNumFrame(BG.ChatAccountingFrame)
-            if f then
-                f:ClearAllPoints()
-                f:SetPoint("BOTTOMRIGHT", BG.ChatAccountingFrame, "BOTTOMLEFT", 2, 0)
-            end
-        end)
         edit:SetScript("OnEditFocusLost", function(self, button)
             edit:ClearHighlightText()
             BG.After(0, function()
@@ -385,9 +378,6 @@ BG.Init(function()
                     edit:ClearHighlightText()
                 end
             end)
-            if BG.FrameNumFrame then
-                BG.FrameNumFrame:Hide()
-            end
         end)
 
         local t = BG.ChatAccountingFrame.jineFrame:CreateFontString()
@@ -430,13 +420,6 @@ BG.Init(function()
         edit:SetScript("OnMouseUp", function(self, button)
             self:SetEnabled(true)
         end)
-        edit:SetScript("OnEditFocusGained", function(self)
-            local f = BG.CreateNumFrame(BG.ChatAccountingFrame)
-            if f then
-                f:ClearAllPoints()
-                f:SetPoint("BOTTOMRIGHT", BG.ChatAccountingFrame, "BOTTOMLEFT", 2, 0)
-            end
-        end)
         edit:SetScript("OnEditFocusLost", function(self, button)
             edit:ClearHighlightText()
             BG.After(0, function()
@@ -445,9 +428,6 @@ BG.Init(function()
                     edit:ClearHighlightText()
                 end
             end)
-            if BG.FrameNumFrame then
-                BG.FrameNumFrame:Hide()
-            end
         end)
 
         local t = BG.ChatAccountingFrame.qiankuanFrame:CreateFontString()

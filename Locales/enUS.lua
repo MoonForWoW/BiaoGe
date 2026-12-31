@@ -2116,7 +2116,7 @@ do
     L["当鼠标悬停在表格装备时，高亮背包里对应的装备。"] = "When hovering over a table Gear, highlight the corresponding Gear in the backpack."
     L["当鼠标悬停在背包装备时，高亮表格里对应的装备。"] = "When hovering over the backpack Gear, highlight the corresponding Gear in the table."
     L["当鼠标悬停在聊天框装备时，高亮表格和背包里对应的装备。"] = "When hovering over the chat box Gear, highlight the corresponding Gear in the table and the backpack."
-    L["（背包系统支持原生背包、NDui背包、ElvUI背包、大脚背包、Bagnon）"] = "(The backpack system supports native backpacks, NDui backpacks, ElvUI backpacks, Bigfoot backpacks, and Bagnon backpacks.)"
+    L["支持原生背包和大部分背包插件。"] = "Works with the default bags and most bag addons."
     L["退队/入队玩家上色"] = "Retreat/Entry player coloring"
     L["在退队/入队的系统消息里，给该玩家名字加上职业色并设置为链接。"] = "Add a career color to the player's name and set it as a link in the exit/entry system message."
     L["一键指定%s"] = "Assign %s in one click"
@@ -3326,7 +3326,7 @@ do
     L["|cffFFFFFF提示：|r角色总览功能已独立到ZongLan插件，可在各平台免费下载"] = "|cffFFFFFFNotice:|r Character Overview has moved to the standalone ZongLan addon, available free on all platforms."
     L["|cff00BFFF<%s>金团表格|r"] = "|cff00BFFF<%s> Gold Group Table|r"
     L["—感谢使用%s插件—"] = "—Thank you for using the %s addon—"
-    L["%s插件提醒：检测到已加载BGLite系列插件，请禁用后重载游戏，否则会造成冲突！"] = "%s alert: A BGLite add-on is loaded. Disable it and reload the game to avoid conflicts."
+    L["%s插件提醒：检测到已加载BGLite系列插件，需点击禁用按钮，否则会造成冲突！\n\n无需担心禁用后不能使用表格拍卖，因为使用的是同一套拍卖协议。"] = "%s alert: A BGLite add-on is loaded. Click Disable to avoid conflicts.\n\nYou can still use BiaoGe auctions after disabling BGLite. Both add-ons use the same auction protocol."
     L["禁用BGLite系列插件"] = "Disable BGLite Add-ons"
     L["%s插件提醒：你已安装最新版BiaoGeX插件，需要禁用BiaoGe插件，否则会造成冲突！"] = "%s alert: You have installed the latest version of BiaoGeX. Disable the BiaoGe addon to avoid conflicts!"
     L["禁用"] = "Disable"
@@ -3481,4 +3481,17 @@ do
     L["苍白的玛勒基"] = "Maleki the Pallid"
     L["吞咽者拉姆斯登"] = "Ramstein the Gorger"
     L["瑞文戴尔男爵"] = "Baron Rivendare"
+end
+
+-- Classic tooltips use "Increased Daggers +5" as well as explicit skill names.
+ns.weaponSkillPatterns = {}
+for _, weapon in ipairs({
+    "Daggers?", "Swords?", "Axes?", "Maces?", "Polearms?", "Staves", "Staff", "Fist Weapons?",
+    "Unarmed", "Bows?", "Crossbows?", "Guns?", "Wands?", "Thrown", "Throwing", "Warglaives?",
+    "Feral Combat", "Feral", "Weapons?",
+}) do
+    table.insert(ns.weaponSkillPatterns, "%f[%a]" .. weapon .. " %+%d+")
+    table.insert(ns.weaponSkillPatterns, weapon .. " [Ss]kill%f[%A]")
+    table.insert(ns.weaponSkillPatterns, "[Ss]kill in " .. weapon .. "%f[%A]")
+    table.insert(ns.weaponSkillPatterns, "[Ss]kill with " .. weapon .. "%f[%A]")
 end

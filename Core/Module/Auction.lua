@@ -1095,18 +1095,44 @@ BG.Init(function()
             UpdateFrame()
         end
 
-        -- ALT点击背包生效
-        local function func(self, button)
-            if not IsAltKeyDown() then return end
-            local bagID = BG.IsNewUI and self:GetBagID() or self:GetParent():GetID()
-            local link = C_Container.GetContainerItemLink(bagID, self:GetID())
+        -- 原生入口和按钮 OnClick 可能来自同一次点击，只处理一次。
+        local hooked = {}
+        local lastButton, lastMouse, lastTime
+        local function BagClick(self, button)
+            if not IsAltKeyDown() or not BG.IsML or BiaoGe.options.autoAuctionStart ~= 1 then return end
+            if button ~= "LeftButton" and button ~= "RightButton" then return end
+            local now = GetTime()
+            if lastButton == self and lastMouse == button and lastTime == now then return end
+            local id, bag, slot = BG.GetBagButtonItem(self)
+            if not id then return end
+            local link = C_Container.GetContainerItemLink(bag, slot)
+            if BG.IsSecret(link) or GetItemID(link) ~= id then return end
+            lastButton, lastMouse, lastTime = self, button, now
             BG.StartAuction(link, self, nil, nil, button == "RightButton")
         end
+
+        -- 已创建的按钮可能复制了旧的 OnModifiedClick，或完全使用插件自己的点击脚本。
+        function BG.HookBagAuctionButton(bt)
+            if not bt or hooked[bt] or not BG.IsML or BiaoGe.options.autoAuctionStart ~= 1 then return end
+            if not BG.GetBagButtonItem(bt) then return end
+            bt:HookScript("OnClick", BagClick)
+            hooked[bt] = true
+        end
+
+        -- 有些背包不显示物品提示，按下时也检查一次。实际开拍仍等 OnClick。
+        BG.RegisterEvent("GLOBAL_MOUSE_DOWN", function()
+            if not IsAltKeyDown() or not BG.IsML then return end
+            if GetMouseFoci then
+                BG.HookBagAuctionButton(GetMouseFoci()[1])
+            elseif GetMouseFocus then
+                BG.HookBagAuctionButton(GetMouseFocus())
+            end
+        end)
         if BG.IsNewUI then
-            hooksecurefunc(ContainerFrameItemButtonMixin, "OnModifiedClick", func)
-            hooksecurefunc("ContainerFrameItemButton_OnClick", func)
+            hooksecurefunc(ContainerFrameItemButtonMixin, "OnModifiedClick", BagClick)
+            hooksecurefunc("ContainerFrameItemButton_OnClick", BagClick)
         else
-            hooksecurefunc("ContainerFrameItemButton_OnModifiedClick", func)
+            hooksecurefunc("ContainerFrameItemButton_OnModifiedClick", BagClick)
         end
     end
 

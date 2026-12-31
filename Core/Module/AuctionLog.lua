@@ -43,32 +43,25 @@ BG.Init(function()
     end)
 
     local function HighlightBiaoGeSameItems(itemID, link, self)
-        local tbl = {}
+        local count = 0
         local FB = BG.FB1
         for b = 1, Maxb[FB] do
             for i = 1, BG.GetMaxi(FB, b) do
                 local zb = BG.Frame[FB]["boss" .. b]["zhuangbei" .. i]
-                local jine = BG.Frame[FB]["boss" .. b]["jine" .. i]
-                if zb then
-                    if itemID == GetItemID(zb:GetText()) then
-                        tinsert(tbl, { zb = zb, jine = jine })
-                    end
+                if zb and itemID == GetItemID(zb:GetText()) then
+                    count = count + 1
                 end
             end
         end
-        if #tbl > 1 then
-            local frame
-            for i, v in ipairs(tbl) do
-                frame = BG.CreateHighlightFrame(self, nil, { 1, 0, 0, 0 }, 4)
-            end
-            local t = frame:CreateFontString()
+        if count > 1 then
+            local frame = BG.CreateHighlightFrame(self, nil, { 1, 0, 0, 0 }, 4)
+            local t = BG.GetHighlightText(frame)
             t:SetFont(BIAOGE_TEXT_FONT, 20, "OUTLINE")
             t:SetPoint("RIGHT", self, "RIGHT", -2, 0)
             t:SetTextColor(1, 0, 0)
-            t:SetText(#tbl)
+            t:SetText(count)
             BG.HighlightItemAuctionLog(link)
         end
-        tbl = nil
     end
 
     local bt = CreateFrame("Button", nil, BG.MainFrame)

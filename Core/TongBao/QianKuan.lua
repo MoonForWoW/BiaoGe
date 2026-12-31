@@ -259,9 +259,13 @@ BG.Init(function()
         BG.After((Move78() and .5 or 0), Move16)
     end
     
-    bt = BG.CreateButton(RaidFrame)
+    local raidFrame, panel = RaidFrame, FriendsFrame
+    if BG.IsForever and SocialUIControl and SocialUIControl.IsEnabled() and SocialUIFrame.RaidFrame then
+        raidFrame, panel = SocialUIFrame.RaidFrame, SocialUIFrame
+    end
+    bt = BG.CreateButton(raidFrame)
     bt:SetSize(90, 25)
-    bt:SetPoint("TOPRIGHT", FriendsFrame, "BOTTOMRIGHT", -2, -2)
+    bt:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", -2, -2)
     bt:SetText(L["移动欠款者"])
     bt:SetShown(IsInRaid(1) and IsLeader())
     bt:SetScript("OnClick", function(self)

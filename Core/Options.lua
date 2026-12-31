@@ -1342,7 +1342,7 @@ BG.Init(function()
                 " ",
                 L["当鼠标悬停在聊天框装备时，高亮表格和背包里对应的装备。"],
                 " ",
-                L["（背包系统支持原生背包、NDui背包、ElvUI背包、大脚背包、Bagnon）"],
+                L["支持原生背包和大部分背包插件。"],
             }
             local f = O.CreateCheckButton(name, L["高亮对应装备"], biaoge, 15, height - h, ontext)
             BG.options["button" .. name] = f

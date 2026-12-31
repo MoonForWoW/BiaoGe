@@ -1645,7 +1645,7 @@ BG.Init2(function()
         StaticPopup_Show("BiaoGeIsLoaded")
     elseif #BGLiteAddons ~= 0 then
         StaticPopupDialogs["BiaoGeBGLiteIsLoaded"] = {
-            text = L["%s插件提醒：检测到已加载BGLite系列插件，请禁用后重载游戏，否则会造成冲突！"]:format(AddonName),
+            text = L["%s插件提醒：检测到已加载BGLite系列插件，需点击禁用按钮，否则会造成冲突！\n\n无需担心禁用后不能使用表格拍卖，因为使用的是同一套拍卖协议。"]:format(AddonName),
             button1 = L["禁用"],
             OnAccept = OnAccept,
             whileDead = true,

@@ -64,7 +64,37 @@ local function RoadTrade()
 
     -- 交易事件
     do
+        local missingLink
+        local conjuredItems = {}
+        local function IsConjured(link)
+            local id = GetItemID(link)
+            if not id then return false end
+            if conjuredItems[id] then return true end
+            local text = BG.GetTooltipTextLeftAll(link)
+            if text and ("\n" .. text .. "\n"):find("\n" .. ITEM_CONJURED .. "\n", 1, true) then
+                -- 只缓存确认过的魔法制造物，物品信息未加载时下次再检查。
+                conjuredItems[id] = true
+                return true
+            end
+            return false
+        end
+
+        local function IsFreeConjuredTrade()
+            if trade.playermoney ~= 0 or trade.targetmoney ~= 0 then return false end
+            if missingLink or trade.playeritems[7] or trade.targetitems[7] then return false end
+            if not ITEM_CONJURED or ITEM_CONJURED == "" then return false end
+            local hasItem = false
+            for _, items in ipairs({ trade.playeritems, trade.targetitems }) do
+                for _, item in pairs(items) do
+                    if not IsConjured(item.item) then return false end
+                    hasItem = true
+                end
+            end
+            return hasItem
+        end
+
         local function GetTradeInfo()
+            missingLink = false
             trade = {
                 time = GetServerTime(),
                 zone = GetZoneText(),
@@ -80,15 +110,20 @@ local function RoadTrade()
             }
             for i = 1, 7 do
                 local link = GetTradePlayerItemLink(i)
-                local name, texture, quantity, quality, isUsable, enchant = GetTradePlayerItemInfo(i)
+                -- 附魔名称在己方的第 5 个返回值，对方的第 6 个返回值。
+                local name, texture, quantity, quality, enchant = GetTradePlayerItemInfo(i)
                 if link then
-                    trade.playeritems[i] = { name = name, item = link, count = quantity, quality = quality, }
+                    trade.playeritems[i] = { name = name, item = link, count = quantity, quality = quality, enchant = i == 7 and enchant or nil }
+                elseif name or texture then
+                    missingLink = true
                 end
 
                 local link = GetTradeTargetItemLink(i)
                 local name, texture, quantity, quality, isUsable, enchant = GetTradeTargetItemInfo(i)
                 if link then
-                    trade.targetitems[i] = { name = name, item = link, count = quantity, quality = quality, }
+                    trade.targetitems[i] = { name = name, item = link, count = quantity, quality = quality, enchant = i == 7 and enchant or nil }
+                elseif name or texture then
+                    missingLink = true
                 end
             end
         end
@@ -115,14 +150,16 @@ local function RoadTrade()
                     if not trade.time then
                         GetTradeInfo()
                     end
-                    local record = BG.Copy(trade)
-                    tinsert(BiaoGe.tradeHistory[realmID][BG.myName].info, record)
-                    After(.5, function()
-                        record.afterMoney = GetMoney()
-                        if BG.TradeHistoryMainFrame.frame:IsVisible() then
-                            BG.UpdateTradeHistoryScrollFrame()
-                        end
-                    end)
+                    if not IsFreeConjuredTrade() then
+                        local record = BG.Copy(trade)
+                        tinsert(BiaoGe.tradeHistory[realmID][BG.myName].info, record)
+                        After(.5, function()
+                            record.afterMoney = GetMoney()
+                            if BG.TradeHistoryMainFrame.frame:IsVisible() then
+                                BG.UpdateTradeHistoryScrollFrame()
+                            end
+                        end)
+                    end
 
                     if BiaoGe.options.tradeSuccessSound == 1 then
                         BG.PlaySound("tradeSuccess")
@@ -201,6 +238,7 @@ local function RoadTrade()
                 elseif text == ERR_TRADE_CANCELLED or text == ERR_TRADE_BAG_FULL or text == ERR_TRADE_TARGET_BAG_FULL then
                 end
             elseif event == "TRADE_SHOW" then
+                trade = {}
                 success = false
                 target = BG.GN("NPC")
             elseif event == "TRADE_CLOSED" then
@@ -768,6 +806,13 @@ local function RoadTrade()
             end
         end
 
+        local function WithEnchant(text, equipment)
+            local enchant = equipment and equipment.enchant
+            if not enchant or enchant == "" then return text end
+            local name = "|cff00ff00" .. enchant .. "|r"
+            return text == "" and name or name .. ", " .. text
+        end
+
         function GetButtonInfo(num)
             local v = db[num]
             if not v then return end
@@ -827,8 +872,9 @@ local function RoadTrade()
                 v.zone, -- 地点
                 "|c" .. select(4, GetClassColor(v.playerClass)) .. v.playerName .. "|r", -- 角色
                 "|c" .. select(4, GetClassColor(v.targetClass)) .. v.targetName .. "|r", -- 交易对象
-                playerItemText .. playerSplit .. playerMoneyText, -- 交出
-                targetItemText .. targetSplit .. targetMoneyText, -- 收到
+                -- 附魔服务的方向与第七格装备的归属相反。
+                WithEnchant(playerItemText .. playerSplit .. playerMoneyText, v.targetitems[7]), -- 交出
+                WithEnchant(targetItemText .. targetSplit .. targetMoneyText, v.playeritems[7]), -- 收到
                 GetMoneyString(floor(v.beforeMoney / 1e4) * 10000, true), -- 交易前财产
                 v.afterMoney and GetMoneyString(floor(v.afterMoney / 1e4) * 10000, true) or L["读取中"], -- 交易后财产
             }
@@ -964,6 +1010,10 @@ local function RoadTrade()
                                 GameTooltip:SetOwner(self, "ANCHOR_LEFT", 0, 0)
                                 GameTooltip:ClearLines()
                                 GameTooltip:SetHyperlink(itemFrame.link)
+                                if itemFrame.enchant then
+                                    GameTooltip:AddLine(itemFrame.enchant, 0, 1, 0, true)
+                                    GameTooltip:Show()
+                                end
                             end
                         end)
                         itemFrame:HookScript("OnLeave", function(self)
@@ -992,7 +1042,20 @@ local function RoadTrade()
                         nameFrame:SetPoint("LEFT", itemFrame, "RIGHT", 2, 0)
                         itemFrame.name = nameFrame:CreateFontString()
                         itemFrame.name:SetFont(BIAOGE_TEXT_FONT, 14, "OUTLINE")
-                        itemFrame.name:SetAllPoints()
+                        if i == 7 then
+                            itemFrame.name:SetPoint("TOPLEFT")
+                            itemFrame.name:SetPoint("TOPRIGHT")
+                            itemFrame.enchantText = nameFrame:CreateFontString()
+                            itemFrame.enchantText:SetFont(BIAOGE_TEXT_FONT, 12, "OUTLINE")
+                            itemFrame.enchantText:SetPoint("BOTTOMLEFT")
+                            itemFrame.enchantText:SetPoint("BOTTOMRIGHT")
+                            itemFrame.enchantText:SetHeight(ICON_WIDTH / 2)
+                            itemFrame.enchantText:SetJustifyH("LEFT")
+                            itemFrame.enchantText:SetWordWrap(false)
+                            itemFrame.enchantText:SetTextColor(0, 1, 0)
+                        else
+                            itemFrame.name:SetAllPoints()
+                        end
                         itemFrame.name:SetJustifyH("LEFT")
                         nameFrame:HookScript("OnEnter", function(self)
                             StopTime()
@@ -1027,6 +1090,12 @@ local function RoadTrade()
                     for i = 1, 7 do
                         local vv = v[type .. "items"][i]
                         local itemFrame = frame[type .. "item" .. i]
+                        if i == 7 then
+                            itemFrame.enchant = vv and vv.enchant
+                            itemFrame.enchantText:SetText(itemFrame.enchant or "")
+                            itemFrame.name:SetWordWrap(not itemFrame.enchant)
+                            itemFrame.name:SetHeight(itemFrame.enchant and itemFrame:GetHeight() / 2 or itemFrame:GetHeight())
+                        end
                         if vv then
                             local r, g, b = GetItemQualityColor(vv.quality)
                             local iconID, typeID = select(5, GetItemInfoInstant(vv.item))

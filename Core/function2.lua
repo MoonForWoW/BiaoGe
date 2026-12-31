@@ -112,9 +112,9 @@ do
             end
         end
     end
-    local function GetDBShuXingInfo(name)
+    local function GetDBShuXingInfo(name, text)
         local tbl = BG.FilterClassItemDB.ShuXing_filter[name]
-        if tbl then
+        if tbl and (not tbl.precheck or tbl.precheck(text)) then
             return tbl.value, tbl.nothave
         end
     end
@@ -128,7 +128,7 @@ do
         local num = db.chooseID
         if not num then return end
         for name in pairs(db[num].ShuXing) do
-            local localTextTbl, nothave = GetDBShuXingInfo(name)
+            local localTextTbl, nothave = GetDBShuXingInfo(name, TooltipText)
             if localTextTbl and MatchesAffix(TooltipText, localTextTbl) then
                 if not nothave or not MatchesAffix(TooltipText, nothave) then
                     return true
@@ -1846,6 +1846,27 @@ end
 
 ------------------表格/背包高亮对应装备------------------
 do
+    -- 普通边框和闪烁边框分别复用，动画和文字只在首次需要时创建。
+    local normalPool, flashPool = {}, {}
+    local function ReleaseHighlight(f)
+        if f.flashGroup then f.flashGroup:Stop() end
+        if f.highlightText then
+            f.highlightText:Hide()
+            f.highlightText:ClearAllPoints()
+            f.highlightText:SetText("")
+        end
+        f:Hide()
+        f:ClearAllPoints()
+        f:SetParent(nil)
+        tinsert(f.flashGroup and flashPool or normalPool, f)
+    end
+
+    function BG.GetHighlightText(f)
+        if not f.highlightText then f.highlightText = f:CreateFontString() end
+        f.highlightText:Show()
+        return f.highlightText
+    end
+
     function BG.CreateHighlightFrame(parent, flash, color, level, size)
         local r, g, b, a
         if color then
@@ -1853,117 +1874,237 @@ do
         else
             r, g, b, a = 1, 0, 0, 1
         end
-        local parent = parent or UIParent
-        local f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-        f:SetBackdrop({
-            edgeFile = "Interface/ChatFrame/ChatFrameBackground",
-            edgeSize = size or (flash and 4 or 2),
-        })
-        f:SetBackdropBorderColor(r, g, b, a)
-        f:SetPoint("TOPLEFT")
-        f:SetPoint("BOTTOMRIGHT")
+        parent = parent or UIParent
+        local f = table.remove(flash and flashPool or normalPool)
+        if f then
+            f:SetParent(parent)
+        else
+            f = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+        end
+        size = size or (flash and 4 or 2)
+        if f.highlightSize ~= size then
+            f:SetBackdrop({
+                edgeFile = "Interface/ChatFrame/ChatFrameBackground",
+                edgeSize = size,
+            })
+            f.highlightSize = size
+        end
+        f:SetBackdropBorderColor(r, g, b, a or 1)
+        f:SetAlpha(1)
+        f:SetAllPoints(parent)
         f:SetFrameLevel(parent:GetFrameLevel() + (level or 8))
-        tinsert(BG.LastBagItemFrame, f)
-
-        if flash then
+        if flash and not f.flashGroup then
             local flashGroup = f:CreateAnimationGroup()
+            f.flashGroup = flashGroup
             for i = 1, 3 do
                 local fade = flashGroup:CreateAnimation('Alpha')
-                fade:SetChildKey('flash')
                 fade:SetOrder(i * 2)
                 fade:SetDuration(.4)
                 fade:SetFromAlpha(.1)
                 fade:SetToAlpha(1)
 
                 local fade = flashGroup:CreateAnimation('Alpha')
-                fade:SetChildKey('flash')
                 fade:SetOrder(i * 2 + 1)
                 fade:SetDuration(.4)
                 fade:SetFromAlpha(1)
                 fade:SetToAlpha(.1)
             end
-            flashGroup:Play()
             flashGroup:SetLooping("REPEAT")
+        end
+        f:Show()
+        if flash then
+            f.flashGroup:Play()
+        else
+            tinsert(BG.LastBagItemFrame, f)
         end
 
         return f
     end
 
-    function BG.HighlightBag(link)
-        if BiaoGe.options["HighOnterItem"] ~= 1 then return end
-        if not GetItemID(link) then return end
-        if _G["NDui_BackpackSlot1"] then
-            local i = 1
-            while _G["NDui_BackpackSlot" .. i] do
-                local bt = _G["NDui_BackpackSlot" .. i]
-                local _link = C_Container.GetContainerItemLink(bt.bagId, bt.slotId)
-                if _link and GetItemID(_link) == GetItemID(link) then
-                    BG.CreateHighlightFrame(bt, true)
-                end
-                i = i + 1
-            end
-        elseif _G["ElvUI_ContainerFrame"] then
-            local b = -1
-            local i = 1
-            while _G["ElvUI_ContainerFrameBag" .. b .. "Slot" .. i] do
-                while _G["ElvUI_ContainerFrameBag" .. b .. "Slot" .. i] do
-                    local bt = _G["ElvUI_ContainerFrameBag" .. b .. "Slot" .. i]
-                    local _link = C_Container.GetContainerItemLink(bt.BagID, bt.SlotID)
-                    if _link and GetItemID(_link) == GetItemID(link) then
-                        BG.CreateHighlightFrame(bt, true)
-                    end
-                    i = i + 1
-                end
-                b = b + 1
-                i = 1
-            end
-        elseif _G["CombuctorFrame1"] then
-            local i = 1
-            while _G["CombuctorItem" .. i] do
-                local bt = _G["CombuctorItem" .. i]
-                local _link = C_Container.GetContainerItemLink(bt:GetParent():GetID(), bt:GetID())
-                if _link and GetItemID(_link) == GetItemID(link) then
-                    BG.CreateHighlightFrame(bt, true)
-                end
-                i = i + 1
-            end
-        elseif _G["BagnonContainerItem1"] then
-            local i = 1
-            while _G["BagnonContainerItem" .. i] do
-                local bt = _G["BagnonContainerItem" .. i]
-                local _link = C_Container.GetContainerItemLink(bt:GetParent():GetID(), bt:GetID())
-                if _link and GetItemID(_link) == GetItemID(link) then
-                    BG.CreateHighlightFrame(bt, true)
-                end
-                i = i + 1
-            end
-        elseif ContainerFrameCombinedBags then
-            local f = ContainerFrameCombinedBags
-            if f.Items then
-                for i = 1, #f.Items do
-                    local bt = f.Items[i]
-                    local _link = C_Container.GetContainerItemLink(bt:GetBagID(), bt:GetID())
-                    if _link and GetItemID(_link) == GetItemID(link) then
-                        BG.CreateHighlightFrame(bt, true)
-                    end
-                end
-            end
-        else
-            local b = 1
-            local i = 1
-            while _G["ContainerFrame" .. b .. "Item" .. i] do
-                while _G["ContainerFrame" .. b .. "Item" .. i] do
-                    local bt = _G["ContainerFrame" .. b .. "Item" .. i]
-                    local _link = C_Container.GetContainerItemLink(bt:GetParent():GetID(), bt:GetID())
-                    if _link and GetItemID(_link) == GetItemID(link) then
-                        BG.CreateHighlightFrame(bt, true)
-                    end
-                    i = i + 1
-                end
-                b = b + 1
-                i = 1
+    -- 只缓存按钮，排序、切换角色和合并背包都会改变按钮对应的格子。
+    local buttons, active = {}, {}
+    local targetID
+    local maxBag = BG.IsNewUI and NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS
+    local getID = C_Container.GetContainerItemID or GetContainerItemID
+    local getCount = GetItemCount or C_Item.GetItemCount
+    local function IsBagButton(bt)
+        if bt.IsForbidden and bt:IsForbidden() then return end
+        if not (bt:IsObjectType("Button") or bt:GetObjectType() == "ItemButton") then return end
+        -- 背包栏上的背包图标也有 GetBagID，但其 ID 不是物品格子。
+        if bt.invID or bt.isBag or bt.isBankBag or bt.GetInventorySlotID or bt.HasBag or bt.IsBackpack then return end
+        if bt.GetSlotAndBagID or bt.GetBagID or (bt.BagID and bt.SlotID)
+            or (bt.bagId and bt.slotId) or (bt.bagID and bt.slotID)
+            or (bt.GetBag and bt.bag) then return true end
+        -- 旧版按钮可能只在父框体和自身的 ID 中保存位置。
+        local name = bt:GetName()
+        return (ContainerFrameItemButton_OnEnter and bt:GetScript("OnEnter") == ContainerFrameItemButton_OnEnter)
+            or (name and (name:match("^ContainerFrame%d+Item%d+$") or name:match("^CombuctorItem%d+$")
+                or name:match("^BagnonContainerItem%d+$")))
+    end
+
+    local function GetPosition(bt)
+        if bt.BagID and bt.SlotID then return bt.BagID, bt.SlotID end
+        if bt.bagId and bt.slotId then return bt.bagId, bt.slotId end
+        if bt.bagID and bt.slotID then return bt.bagID, bt.slotID end
+        if bt.GetBag and bt.bag then return bt:GetBag(), bt:GetID() end
+        if bt.GetSlotAndBagID then
+            local slot, bag = bt:GetSlotAndBagID()
+            return bag, slot
+        end
+        if bt.GetBagID then return bt:GetBagID(), bt.GetSlotID and bt:GetSlotID() or bt:GetID() end
+        return bt:GetParent():GetID(), bt:GetID()
+    end
+
+    -- 特殊背包可注册自己的位置读取函数，返回当前角色的 bag, slot。
+    function BG.RegisterBagButton(bt, getPosition)
+        buttons[bt] = getPosition or GetPosition
+    end
+
+    -- Baganator 会通知新建的格子，切换布局时也无需扫描全局框体。
+    local baganatorTracked
+    BG.Init2(function()
+        local skins = Baganator and Baganator.API and Baganator.API.Skins
+        if not skins or not skins.GetAllFrames or not skins.RegisterListener then return end
+        local function Register(details)
+            if details.regionType == "ItemButton" and details.region.BGRisLive then
+                BG.RegisterBagButton(details.region)
             end
         end
+        for _, details in ipairs(skins.GetAllFrames()) do Register(details) end
+        skins.RegisterListener(Register)
+        baganatorTracked = true
+    end)
+
+    local function ReadButton(bt)
+        if (bt.IsForbidden and bt:IsForbidden()) or not bt:IsVisible() then return end
+        if bt.isDummy or (bt.BGR and not bt.BGRisLive) then return end
+        if bt.IsCached and (type(bt.IsCached) ~= "function" or bt:IsCached()) then return end
+        local bag, slot = buttons[bt](bt)
+        if BG.IsSecret(bag) or BG.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
+            or bag < 0 or bag > maxBag or slot < 1 or slot > C_Container.GetContainerNumSlots(bag) then return end
+        local id
+        if getID then
+            id = getID(bag, slot)
+        else
+            local link = C_Container.GetContainerItemLink(bag, slot)
+            if not BG.IsSecret(link) then id = GetItemID(link) end
+        end
+        if BG.IsSecret(id) then return end
+        if bt.BGR and bt.BGR.itemID ~= id then return end
+        return id, bag, slot
+    end
+
+    local function Discover(bt)
+        if not buttons[bt] and IsBagButton(bt) then buttons[bt] = GetPosition end
+    end
+
+    function BG.GetBagButtonItem(bt)
+        if not bt then return end
+        pcall(Discover, bt)
+        if not buttons[bt] then return end
+        local ok, id, bag, slot = pcall(ReadButton, bt)
+        if ok then return id, bag, slot end
+    end
+
+    local function Release(bt)
+        ReleaseHighlight(active[bt])
+        active[bt] = nil
+    end
+
+    local function RefreshButtons()
+        local visible, tracked
+        for bt in pairs(buttons) do
+            local ok, id, bag = pcall(ReadButton, bt)
+            if ok and bag then
+                visible = true
+                if baganatorTracked and bt.BGRisLive then tracked = true end
+            end
+            if ok and id == targetID then
+                if not active[bt] then
+                    active[bt] = BG.CreateHighlightFrame(bt, true)
+                end
+            elseif active[bt] then
+                Release(bt)
+            end
+        end
+        return visible, tracked
+    end
+
+    -- 原生背包可以直接枚举，未命中也不用扫描全局框体。
+    local function AddNativeButtons()
+        local visible
+        if ContainerFrameUtil_EnumerateBagFrames then
+            for _, frame in ContainerFrameUtil_EnumerateBagFrames() do
+                if frame:IsVisible() and frame.EnumerateValidItems then
+                    visible = true
+                    for _, bt in frame:EnumerateValidItems() do
+                        buttons[bt] = buttons[bt] or GetPosition
+                    end
+                end
+            end
+        end
+        return visible
+    end
+
+    -- 缓存尚未建立时，部分整合背包不会改变暴雪的开包状态。
+    local bagWindows = { "NDui_Backpack", "ElvUI_ContainerFrame", "EUI_MainBagFrame",
+        "BagnonInventory1", "BagnonContainerItem1", "CombuctorItem1" }
+    local function IsBagVisible()
+        for _, name in ipairs(bagWindows) do
+            local frame = _G[name]
+            if frame and frame.IsVisible and frame:IsVisible() then return true end
+        end
+        if IsBagOpen then
+            for bag = 0, maxBag do
+                if IsBagOpen(bag) then return true end
+            end
+        end
+    end
+
+    local worker = CreateFrame("Frame")
+    worker:Hide()
+    local cursor, scanning, nextScan, elapsed = nil, false, 0, 0
+    local function StartScan()
+        if scanning or not EnumerateFrames or GetTime() < nextScan then return end
+        scanning = true
+    end
+    worker:SetScript("OnUpdate", function(self, dt)
+        elapsed = elapsed + dt
+        if scanning then
+            local start = debugprofilestop()
+            repeat
+                cursor = EnumerateFrames(cursor)
+                if not cursor then
+                    scanning = false
+                    nextScan = GetTime() + 3
+                    elapsed = 1
+                    break
+                end
+                pcall(Discover, cursor)
+            until debugprofilestop() - start >= 0.5
+        end
+        if targetID and elapsed >= .2 then
+            elapsed = 0
+            RefreshButtons()
+        end
+        if not scanning and not targetID then self:Hide() end
+    end)
+
+    function BG.HighlightBag(link)
+        if BiaoGe.options.HighOnterItem ~= 1 then return end
+        local id = GetItemID(link)
+        if not id then return end
+        local count = getCount(id)
+        if not BG.IsSecret(count) and count == 0 then return end
+        targetID = id
+        local native = AddNativeButtons()
+        local visible, tracked = RefreshButtons()
+        if not native and not visible and not IsBagVisible() then
+            targetID = nil
+            return
+        end
+        if not native and not tracked and not next(active) then StartScan() end
+        worker:Show()
     end
 
     function BG.HighlightBiaoGe(link)
@@ -2026,6 +2167,7 @@ do
 
     function BG.Show_AllHighlight(link, btType)
         BG.Hide_AllHighlight()
+        BG.highlightSource = btType
         if not btType or btType ~= "bag" then
             BG.HighlightBag(link)
         end
@@ -2041,9 +2183,12 @@ do
     end
 
     function BG.Hide_AllHighlight()
+        BG.highlightSource = nil
+        targetID = nil
+        for bt in pairs(active) do Release(bt) end
+        if not scanning then worker:Hide() end
         for _, f in pairs(BG.LastBagItemFrame) do
-            f:Hide()
-            f:SetParent(nil)
+            ReleaseHighlight(f)
         end
         wipe(BG.LastBagItemFrame)
         BG.highlightChatFrameItemID = nil
