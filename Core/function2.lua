@@ -1927,11 +1927,16 @@ do
     local maxBag = BG.IsNewUI and NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS
     local getID = C_Container.GetContainerItemID or GetContainerItemID
     local getCount = GetItemCount or C_Item.GetItemCount
-    local function IsBagButton(bt)
+    local function IsItemButton(bt)
         if bt.IsForbidden and bt:IsForbidden() then return end
         if not (bt:IsObjectType("Button") or bt:GetObjectType() == "ItemButton") then return end
         -- 背包栏上的背包图标也有 GetBagID，但其 ID 不是物品格子。
         if bt.invID or bt.isBag or bt.isBankBag or bt.GetInventorySlotID or bt.HasBag or bt.IsBackpack then return end
+        return true
+    end
+
+    local function IsBagButton(bt)
+        if not IsItemButton(bt) then return end
         if bt.GetSlotAndBagID or bt.GetBagID or (bt.BagID and bt.SlotID)
             or (bt.bagId and bt.slotId) or (bt.bagID and bt.slotID)
             or (bt.GetBag and bt.bag) then return true end
@@ -1951,7 +1956,14 @@ do
             local slot, bag = bt:GetSlotAndBagID()
             return bag, slot
         end
-        if bt.GetBagID then return bt:GetBagID(), bt.GetSlotID and bt:GetSlotID() or bt:GetID() end
+        if bt.GetBagID then
+            if bt.GetSlotID then return bt:GetBagID(), bt:GetSlotID() end
+            return bt:GetBagID(), bt:GetID()
+        end
+        if bt.GetBag or bt.GetSlotID then return end
+        -- 位置字段不完整时，不能用父框体 ID 猜测背包编号。
+        if bt.BagID ~= nil or bt.SlotID ~= nil or bt.bagId ~= nil or bt.slotId ~= nil
+            or bt.bagID ~= nil or bt.slotID ~= nil then return end
         return bt:GetParent():GetID(), bt:GetID()
     end
 
@@ -1975,11 +1987,17 @@ do
         baganatorTracked = true
     end)
 
-    local function ReadButton(bt)
+    local function ReadButton(bt, nativeClick)
         if (bt.IsForbidden and bt:IsForbidden()) or not bt:IsVisible() then return end
         if bt.isDummy or (bt.BGR and not bt.BGRisLive) then return end
         if bt.IsCached and (type(bt.IsCached) ~= "function" or bt:IsCached()) then return end
-        local bag, slot = buttons[bt](bt)
+        local position = buttons[bt]
+        -- 原生点击可临时读取未识别的旧式按钮，已有读取器返回空值时不再猜测位置。
+        if not position then
+            if not nativeClick or not IsItemButton(bt) then return end
+            position = GetPosition
+        end
+        local bag, slot = position(bt)
         if BG.IsSecret(bag) or BG.IsSecret(slot) or type(bag) ~= "number" or type(slot) ~= "number"
             or bag < 0 or bag > maxBag or slot < 1 or slot > C_Container.GetContainerNumSlots(bag) then return end
         local id
@@ -1994,15 +2012,25 @@ do
         return id, bag, slot
     end
 
-    local function Discover(bt)
-        if not buttons[bt] and IsBagButton(bt) then buttons[bt] = GetPosition end
+    -- AdiBags 复用按钮时会重写 bag、slot，释放时会清空 container。
+    local function GetAdiBagsPosition(bt)
+        if bt.container then return bt.bag, bt.slot end
     end
 
-    function BG.GetBagButtonItem(bt)
+    local function Discover(bt)
+        if buttons[bt] then return end
+        if bt.bag and bt.slot and (bt:GetName() or ""):match("^AdiBagsItemButton%d+$") then
+            buttons[bt] = GetAdiBagsPosition
+        elseif IsBagButton(bt) then
+            buttons[bt] = GetPosition
+        end
+    end
+
+    function BG.GetBagButtonItem(bt, nativeClick)
         if not bt then return end
         pcall(Discover, bt)
-        if not buttons[bt] then return end
-        local ok, id, bag, slot = pcall(ReadButton, bt)
+        if not buttons[bt] and not nativeClick then return end
+        local ok, id, bag, slot = pcall(ReadButton, bt, nativeClick)
         if ok then return id, bag, slot end
     end
 
@@ -2048,7 +2076,7 @@ do
 
     -- 缓存尚未建立时，部分整合背包不会改变暴雪的开包状态。
     local bagWindows = { "NDui_Backpack", "ElvUI_ContainerFrame", "EUI_MainBagFrame",
-        "BagnonInventory1", "BagnonContainerItem1", "CombuctorItem1" }
+        "BagnonInventory1", "BagnonContainerItem1", "CombuctorItem1", "AdiBagsItemContainer0" }
     local function IsBagVisible()
         for _, name in ipairs(bagWindows) do
             local frame = _G[name]

@@ -388,7 +388,7 @@ do
             for _, info in ipairs(BG.FBfromBossPosition.UBRSforever) do
                 info.localName = L["黑石塔上层"]
             end
-            AddDB("BDforever", 3052, "P1", 10, 3, p1, nil, L['深穴'])
+            AddDB("BDforever", 3052, "P1", 10, nil, p1, nil, L['深穴'])
             AddDB("HSforever", 2981, "P1", 20, nil, p1, nil, L['海加尔峰'])
             AddDB("OLforever", 249, "P1", 40, nil, p1, nil)
         end

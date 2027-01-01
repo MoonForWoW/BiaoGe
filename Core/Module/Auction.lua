@@ -1098,12 +1098,12 @@ BG.Init(function()
         -- 原生入口和按钮 OnClick 可能来自同一次点击，只处理一次。
         local hooked = {}
         local lastButton, lastMouse, lastTime
-        local function BagClick(self, button)
+        local function BagClick(self, button, nativeClick)
             if not IsAltKeyDown() or not BG.IsML or BiaoGe.options.autoAuctionStart ~= 1 then return end
             if button ~= "LeftButton" and button ~= "RightButton" then return end
             local now = GetTime()
             if lastButton == self and lastMouse == button and lastTime == now then return end
-            local id, bag, slot = BG.GetBagButtonItem(self)
+            local id, bag, slot = BG.GetBagButtonItem(self, nativeClick)
             if not id then return end
             local link = C_Container.GetContainerItemLink(bag, slot)
             if BG.IsSecret(link) or GetItemID(link) ~= id then return end
@@ -1111,11 +1111,19 @@ BG.Init(function()
             BG.StartAuction(link, self, nil, nil, button == "RightButton")
         end
 
+        -- OnClick 的第三个参数是按下状态，不能当作原生入口标记。
+        local function ButtonClick(self, button)
+            BagClick(self, button, false)
+        end
+        local function NativeClick(self, button)
+            BagClick(self, button, true)
+        end
+
         -- 已创建的按钮可能复制了旧的 OnModifiedClick，或完全使用插件自己的点击脚本。
         function BG.HookBagAuctionButton(bt)
             if not bt or hooked[bt] or not BG.IsML or BiaoGe.options.autoAuctionStart ~= 1 then return end
             if not BG.GetBagButtonItem(bt) then return end
-            bt:HookScript("OnClick", BagClick)
+            bt:HookScript("OnClick", ButtonClick)
             hooked[bt] = true
         end
 
@@ -1129,10 +1137,10 @@ BG.Init(function()
             end
         end)
         if BG.IsNewUI then
-            hooksecurefunc(ContainerFrameItemButtonMixin, "OnModifiedClick", BagClick)
-            hooksecurefunc("ContainerFrameItemButton_OnClick", BagClick)
+            hooksecurefunc(ContainerFrameItemButtonMixin, "OnModifiedClick", NativeClick)
+            hooksecurefunc("ContainerFrameItemButton_OnClick", NativeClick)
         else
-            hooksecurefunc("ContainerFrameItemButton_OnModifiedClick", BagClick)
+            hooksecurefunc("ContainerFrameItemButton_OnModifiedClick", NativeClick)
         end
     end
 
